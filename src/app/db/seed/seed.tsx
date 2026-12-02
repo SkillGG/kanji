@@ -17,7 +17,13 @@ import React, {
 import { type Tag, type WordRecordData } from "~/app/_components/db/records";
 import { containsKanji, uniqueKanjiFromWordsWithTags } from "~/lib/jp";
 import { extractTags, getFullTagName, WARN_TAGS } from "~/lib/tags";
-import { getFullWordRading, isTruthy, noop, pushIfNotIn } from "~/lib/utils";
+import {
+  dedupe,
+  getFullWordRading,
+  isTruthy,
+  noop,
+  pushIfNotIn,
+} from "~/lib/utils";
 import type { DicEntry } from "~/server/api/routers/db";
 import { api } from "~/trpc/react";
 import type { KanjiWithTag } from "../page";
@@ -1032,7 +1038,8 @@ export default function Seed() {
   const [showOkuriganaDialog, setShowOkuriganaDialog] = useState(false);
   const [okuriganaChecked, setOkuriganaChecked] = useState<string[]>([]);
 
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, _setSelected] = useState<string[]>([]);
+  const [selData, setSelData] = useState<[string, FlatRecord][]>([]);
   const [showKanjiDialog, setShowKanjiDialog] = useState(false);
   const [newKanjiList, setNewKanjiList] = useState<
     Omit<KanjiWithTag, "onyomi" | "kunyomi" | "meaning">[]
@@ -1075,12 +1082,50 @@ export default function Seed() {
     new Map(readingUpdates.map(({ ent_seq, reading }) => [ent_seq, reading])),
   );
 
-  const entSeqToFlatRec = new Map<string, FlatRecord>();
-  flatRecords.forEach((fr) => entSeqToFlatRec.set(fr.ent_seq, fr));
+  const selectedRecords = selData.map(([a, b]) => b);
 
-  const selectedRecords = selected
-    .map((seq) => entSeqToFlatRec.get(seq))
-    .filter(Boolean) as FlatRecord[];
+  const setSelected = (fos: ((p: string[]) => string[]) | string[]) => {
+    const entSeqToFlatRec = new Map<string, FlatRecord>();
+    flatRecords.forEach((fr) => entSeqToFlatRec.set(fr.ent_seq, fr));
+
+    if (typeof fos !== "function") {
+      _setSelected(fos);
+      setSelData((prev) => {
+        return dedupe<[string, FlatRecord]>(
+          [
+            ...prev,
+            ...fos
+              .map((f) => {
+                const ob = entSeqToFlatRec.get(f);
+                if (ob) return [f, ob] as [string, FlatRecord];
+              })
+              .filter(isTruthy),
+          ],
+          (a, b) => a[0] === b[0],
+        );
+      });
+    } else {
+      _setSelected((p) => {
+        const nSArr = fos(p);
+
+        setSelData((prev) => {
+          return dedupe<[string, FlatRecord]>(
+            [
+              ...prev,
+              ...nSArr
+                .map((f) => {
+                  const ob = entSeqToFlatRec.get(f);
+                  if (ob) return [f, ob] as [string, FlatRecord];
+                })
+                .filter(isTruthy),
+            ],
+            (a, b) => a[0] === b[0],
+          );
+        });
+        return nSArr;
+      });
+    }
+  };
 
   const allSelectedKanji = uniqueKanjiFromWordsWithTags(
     selectedRecords.map((r) => ({
@@ -1229,17 +1274,29 @@ export default function Seed() {
         >
           &lt;
         </button>
-        <span className="flex min-w-6 px-2 text-center text-lg font-bold text-blue-200 drop-shadow-sm">
+        <ruby className="min-w-6 items-center px-2 text-center text-lg font-bold text-blue-200 drop-shadow-sm">
           {_page + 1} /{" "}
           {!renderList ? (
-            <Spinner
-              className="inline-block"
-              spinnerStyle={{ className: "w-8 h-8" }}
-            />
+            <>
+              <Spinner
+                className="inline"
+                spinnerStyle={{ className: "w-8 h-8" }}
+              />
+              <rt>{"Loading"}</rt>
+            </>
           ) : (
-            Math.floor((seedData.data?.len ?? 0) / pageSize) + 1
+            <>
+              {Math.floor((seedData.data?.len ?? 0) / pageSize) + 1}{" "}
+              <rt className={cn(`text-xs text-nowrap text-gray-500/50`)}>
+                ({pageSize * _page + 1}
+                )-(
+                {pageSize * _page +
+                  ((seedData.data?.seedData.length ?? 0) % (pageSize + 1))}
+                ) / ({seedData?.data?.len ?? 0})
+              </rt>
+            </>
           )}
-        </span>
+        </ruby>
         <button
           onClick={() =>
             setPageState((prev) =>
