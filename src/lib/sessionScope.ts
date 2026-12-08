@@ -1,6 +1,7 @@
-import z from "zod";
-import { isTruthy, randomInt } from "./utils";
 import chalk from "chalk";
+import z from "zod";
+import { SEARCH_PARAMS, URLSearchParamsWithDefault } from "./searchParams";
+import { randomInt } from "./utils";
 
 const SessionMode = z
   .literal("word_whole")
@@ -99,50 +100,37 @@ export const storeSessionScope = (scope: SessionScope) => {
   return;
 };
 
-export const PARAM_NAMES = {
-  length: "l",
-  mode: "mode",
-  customrange: "cr",
-  tag: "t",
-  seed: "s",
-  cardIndex: "cx",
-  cardPage: "p",
-};
-
 export const scopeToSearchParams = (scope: SessionScope) => {
-  const pArr = [
-    [PARAM_NAMES.length, `${scope.length}`],
-    ...[...scope.modes].map((m) => [PARAM_NAMES.mode, m]),
-    scope.customrange ? [PARAM_NAMES.customrange, scope.customrange] : null,
-    ...scope.tags.map((t) => [PARAM_NAMES.tag, t]),
-    ...(scope.gameData
-      ? [
-          [PARAM_NAMES.seed, scope.gameData.seed],
-          [PARAM_NAMES.cardIndex, `${scope.gameData.cardIdx}`],
-          [PARAM_NAMES.cardPage, `${scope.gameData.cardPage}`],
-        ]
-      : []),
-  ]
-    .filter(isTruthy)
-    .filter((q) => !!q[1]);
-  const hParams = new URLSearchParams(pArr);
-  return hParams.toString();
+  // URLSearchParamsWithDefault removes params that hae
+  const params = new URLSearchParamsWithDefault();
+
+  params.set(SEARCH_PARAMS.LENGTH, `${scope.length}`, "all");
+  params.set(SEARCH_PARAMS.MODE, [...scope.modes], []);
+  params.set(SEARCH_PARAMS.CUSTOMRANGE, scope.customrange ?? "", "");
+  params.set(SEARCH_PARAMS.TAG, scope.tags, []);
+  if (scope.gameData) {
+    params.set(SEARCH_PARAMS.SEED, scope.gameData.seed);
+    params.set(SEARCH_PARAMS.INDEX, scope.gameData.cardIdx);
+    params.set(SEARCH_PARAMS.PAGE, scope.gameData.cardPage);
+  }
+
+  return params.toString();
 };
 
 export const searchParamsToScope = (
   sp: URLSearchParams,
 ): SessionScope | null => {
-  const l = sp.get(PARAM_NAMES.length);
+  const l = sp.get(SEARCH_PARAMS.LENGTH);
   const length: SessionLength = !l || l === "all" ? "all" : +l;
-  const ms: string[] = sp.getAll(PARAM_NAMES.mode);
+  const ms: string[] = sp.getAll(SEARCH_PARAMS.MODE);
   const modes = ms.filter(isSessionModeString);
-  const tags: string[] = sp.getAll(PARAM_NAMES.tag);
-  const customrange = sp.get(PARAM_NAMES.customrange);
+  const tags: string[] = sp.getAll(SEARCH_PARAMS.TAG);
+  const customrange = sp.get(SEARCH_PARAMS.CUSTOMRANGE);
 
-  const seed = sp.get(PARAM_NAMES.seed);
-  const cidx = sp.get(PARAM_NAMES.cardIndex);
+  const seed = sp.get(SEARCH_PARAMS.SEED);
+  const cidx = sp.get(SEARCH_PARAMS.INDEX);
   const cardIdx = Number(cidx) || 0;
-  const cpx = sp.get(PARAM_NAMES.cardPage);
+  const cpx = sp.get(SEARCH_PARAMS.PAGE);
   const cardPage = Number(cpx) || 0;
 
   const sessionScope: SessionScope = {

@@ -1,8 +1,14 @@
-import React, { useRef, useState, type ReactElement } from "react";
-import { api } from "~/trpc/react";
-import { SpinnerOrText } from "../spinnerOn";
+import { cn } from "cn";
+import React, {
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { tagShortcuts } from "~/lib/tags";
 import { isTruthy, noop, toggleMultiple } from "~/lib/utils";
+import { api } from "~/trpc/react";
+import { SpinnerOrText } from "../spinnerOn";
 
 type KeyboardEventInfo = {
   code: string;
@@ -58,7 +64,10 @@ export function ArrayField<T extends string = string>({
   onKeyDown,
   placeholder,
   addInfo,
+  valInfo,
   required,
+  small,
+  direction = "vertical",
 }: {
   name: string;
   value: T[];
@@ -68,8 +77,11 @@ export function ArrayField<T extends string = string>({
   onChange(idx: number, v: string): void;
   onKeyDown?: (keyInfo: KeyboardEventInfo) => boolean;
   placeholder?: string;
+  valInfo?: Map<number, ReactNode>;
   addInfo?: ReactElement;
   required?: boolean;
+  small?: boolean;
+  direction?: "vertical" | "horizontal";
 }) {
   const inputRef = useRef<HTMLDivElement>(null);
 
@@ -77,7 +89,7 @@ export function ArrayField<T extends string = string>({
     setTimeout(() => {
       if (inputRef.current) {
         const inps = inputRef.current.querySelectorAll(
-          "div[data-field='arrayinput']",
+          ":scope > div[data-field='arrayinput']",
         );
         const lastInp = [...inps][inps.length - 1];
         lastInp?.querySelector("input")?.focus();
@@ -87,56 +99,77 @@ export function ArrayField<T extends string = string>({
 
   return (
     <>
-      <div>
-        <label className="mb-1 block text-sm font-medium text-slate-300">
+      <div className={cn(small && "flex w-fit flex-col justify-end")}>
+        <label className="mb-1 block text-sm font-medium text-nowrap text-slate-300">
           {name}
         </label>
-        <div className="space-y-2" ref={inputRef}>
+        <div
+          className={cn(
+            `flex flex-col flex-wrap gap-2`,
+            direction === "horizontal" && "flex-row",
+          )}
+          ref={inputRef}
+        >
           {addInfo}
           {arr.map((val, i) => (
-            <div key={i} className="flex gap-2" data-field="arrayinput">
-              <input
-                required={required && i === 0}
-                type="text"
-                value={val}
-                onChange={(e) => onChange(i, e.currentTarget.value)}
-                className="flex-1 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-slate-100 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
-                placeholder={placeholder}
-                onKeyDown={(e) => {
-                  console.log(e.code);
-                  if (e.code === "Escape") {
-                    onRemove(i);
-                    e.preventDefault();
-                    e.stopPropagation();
-                    focusLastInput();
-                  } else if (e.code === "Comma" && e.ctrlKey) {
-                    onAddNew();
-                    focusLastInput();
-                  } else {
-                    const stop = onKeyDown?.({
-                      alt: e.altKey,
-                      code: e.code,
-                      ctrl: e.ctrlKey,
-                      shift: e.shiftKey,
-                      caps: e.getModifierState("CapsLock"),
-                    });
-                    if (stop) {
+            <div
+              key={i}
+              className={cn(`flex gap-2`, small && "justify-end")}
+              data-field="arrayinput"
+            >
+              <div
+                className={cn(
+                  `flex flex-1 flex-col gap-2 px-1`,
+                  small && "flex-0",
+                )}
+              >
+                <input
+                  required={required && i === 0}
+                  type="text"
+                  value={val}
+                  onChange={(e) => onChange(i, e.currentTarget.value)}
+                  className={cn(
+                    "flex-1 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2",
+                    "text-slate-100 focus:border-emerald-500 focus:ring-1",
+                    "w-full focus:ring-emerald-500 focus:outline-none",
+                    small && "field-sizing-content w-fit px-2 py-1",
+                  )}
+                  placeholder={placeholder}
+                  onKeyDown={(e) => {
+                    // console.log(e.code);
+                    if (e.code === "Escape") {
+                      onRemove(i);
+                      e.preventDefault();
+                      e.stopPropagation();
+                      focusLastInput();
+                    } else if (e.code === "Comma" && e.ctrlKey) {
+                      onAddNew();
+                      focusLastInput();
+                    } else {
+                      const stop = onKeyDown?.({
+                        alt: e.altKey,
+                        code: e.code,
+                        ctrl: e.ctrlKey,
+                        shift: e.shiftKey,
+                        caps: e.getModifierState("CapsLock"),
+                      });
+                      if (stop) {
+                        e.preventDefault();
+                        focusLastInput();
+                      }
+                    }
+                  }}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData.getData("text").trim();
+                    const prevent = onPaste(i, pasted);
+                    if (prevent) {
                       e.preventDefault();
                       focusLastInput();
                     }
-                  }
-                }}
-                onPaste={(e) => {
-                  const pasted = e.clipboardData.getData("text").trim();
-                  const prevent = onPaste(i, pasted);
-                  if (prevent) e.preventDefault();
-                  else {
-                    e.preventDefault();
-                    onChange(i, pasted);
-                  }
-                  focusLastInput();
-                }}
-              />
+                  }}
+                />
+                {valInfo?.get(i)}
+              </div>
               <button
                 type="button"
                 tabIndex={-1}
@@ -144,7 +177,9 @@ export function ArrayField<T extends string = string>({
                   onRemove(i);
                   focusLastInput();
                 }}
-                className="rounded-lg bg-red-900/50 px-3 py-2 text-red-400 hover:bg-red-900/70"
+                className={cn(
+                  "rounded-lg bg-red-900/50 px-3 py-2 text-red-400 hover:bg-red-900/70",
+                )}
               >
                 ×
               </button>
@@ -157,7 +192,12 @@ export function ArrayField<T extends string = string>({
               focusLastInput();
             }}
             tabIndex={-1}
-            className="w-full rounded-lg border border-dashed border-slate-500 py-2 text-sm text-slate-400 hover:border-slate-400 hover:text-slate-300"
+            className={cn(
+              "w-full rounded-lg border border-dashed border-slate-500 py-2 text-sm",
+              "text-slate-400 hover:border-slate-400 hover:text-slate-300",
+              "cursor-pointer",
+              small && "min-w-10 flex-0 shrink justify-self-end",
+            )}
           >
             +
           </button>

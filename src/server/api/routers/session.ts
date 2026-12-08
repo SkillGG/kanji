@@ -4,26 +4,15 @@ import {
   tagToKanji,
   tagToSentence,
   tagToWord,
-  word,
 } from "@/drizzle/schema";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Tag, TagType } from "~/lib/game";
-import {
-  isValidRangeId,
-  type PoolCounts,
-  type SessionMode,
-} from "~/lib/sessionScope";
-import { extractTags } from "~/lib/tags";
-import { inArrTOE, isTruthy, type ServerError } from "~/lib/utils";
+import { isValidRangeId, type PoolCounts } from "~/lib/sessionScope";
+import { type ServerError } from "~/lib/utils";
 
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import {
-  getCardsWithoutAnswers,
-  getParsedScope,
-  getParsedScopeSync,
-  getWordCards,
-} from "~/server/db/crud";
+import { getCardsWithoutAnswers, getParsedScopeSync } from "~/server/db/crud";
 
 export const sessionRouter = createTRPCRouter({
   saveCustomTag: publicProcedure

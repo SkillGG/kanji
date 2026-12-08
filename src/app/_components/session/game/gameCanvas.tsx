@@ -10,7 +10,7 @@ const MIN_DIST = 10; // px before locking segment angle (prevents jitter)
 const getAngleDiff = (a1: number, a2: number) => {
   let diff = Math.abs(a1 - a2) % (2 * Math.PI);
   return diff > Math.PI ? 2 * Math.PI - diff : diff;
-};
+}; 
 
 export function DrawCanvas({
   size = { x: 600, y: 600 },

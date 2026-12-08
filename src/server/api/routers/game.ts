@@ -1,18 +1,17 @@
+import z from "zod";
+import type { CardSessionStats } from "~/lib/game";
 import {
   generateSeed,
   isCorrectSeed,
   Seed,
   SessionScope,
 } from "~/lib/sessionScope";
-import { createTRPCRouter, publicProcedure } from "../trpc";
-import z from "zod";
-import type { CardSessionStats, GameData } from "~/lib/game";
 import {
   getCardsWithoutAnswers,
   getParsedScope,
   getRandomCards,
-  getWordCards,
 } from "~/server/db/crud";
+import { createTRPCRouter, publicProcedure } from "../trpc";
 
 export const gameRouter = createTRPCRouter({
   consumeGameData: publicProcedure

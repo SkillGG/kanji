@@ -1,15 +1,15 @@
+import { SQL, sql } from "drizzle-orm";
 import {
-  serial as int_ai,
-  text as str,
-  integer as int,
   decimal as float,
-  pgTable as table,
+  index,
+  integer as int,
+  serial as int_ai,
   jsonb,
   primaryKey,
-  index,
+  text as str,
+  pgTable as table,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { SQL, sql } from "drizzle-orm";
 
 const cascadeAll = { onDelete: "cascade", onUpdate: "cascade" } as const;
 // const cascadeDelete = { onDelete: "cascade" } as const;
@@ -39,18 +39,24 @@ export const sentenceanswer = table("sentenceanswer", {
   relevance: float().notNull(),
 });
 
-export const word = table("word", {
-  word: str().primaryKey(),
-  meaning: str().array().notNull().default([]),
-});
+export const word = table(
+  "word",
+  {
+    id: int_ai().notNull().primaryKey(),
+    word: str().notNull(),
+    meaning: str().array().notNull().default([]),
+  },
+  (t) => [index("idx_word_word").on(t.word)],
+);
 
 export const reading = table(
   "reading",
   {
     reading: str().notNull(),
-    word: str()
+    word: str().notNull(),
+    wordId: int()
       .notNull()
-      .references(() => word.word, cascadeAll),
+      .references(() => word.id, cascadeAll),
     raw: str()
       .notNull()
       .generatedAlwaysAs(
@@ -58,7 +64,7 @@ export const reading = table(
       ),
   },
   (t) => [
-    primaryKey({ columns: [t.word, t.reading] }),
+    primaryKey({ columns: [t.wordId, t.reading] }),
     index("reading_raw_idx").on(t.raw),
   ],
 );
@@ -73,9 +79,9 @@ export const tagToWord = table(
   "tagToWord",
   {
     relid: int_ai().primaryKey(),
-    word: str()
+    word: int()
       .notNull()
-      .references(() => word.word, cascadeAll),
+      .references(() => word.id, cascadeAll),
     tag: str()
       .notNull()
       .references(() => tag.name, cascadeAll),
@@ -124,9 +130,9 @@ export const wordToKanji = table(
   "wordToKanji",
   {
     relid: int_ai().primaryKey(),
-    word: str()
+    word: int()
       .notNull()
-      .references(() => word.word, cascadeAll),
+      .references(() => word.id, cascadeAll),
     kanji: str()
       .notNull()
       .references(() => kanji.kanji, cascadeAll),

@@ -1,7 +1,7 @@
-import { KanjiEditDialog, WordEditDialog } from "./editDialogs";
-import { getFullTagName } from "~/lib/tags";
 import { cn } from "cn";
+import { getFullTagName } from "~/lib/tags";
 import { JapaneseRuby } from "../ruby";
+import { KanjiEditDialog, WordEditDialog } from "./editDialogs";
 
 export type Tag = { name: string };
 
@@ -15,6 +15,7 @@ export type KanjiRecordData = {
 
 export type WordRecordData = {
   word: string;
+  id: number;
   reading?: string[];
   meaning?: string[] | null;
   tags?: Tag[] | null;
@@ -127,6 +128,7 @@ export function KanjiRecord({
 
 export function WordRecord({
   word,
+  id,
   reading,
   meaning,
   nth,
@@ -146,7 +148,7 @@ export function WordRecord({
     <div className="group relative flex w-full grow basis-50 items-center gap-4 rounded-lg border border-slate-700 bg-slate-900 p-4 shadow-lg shadow-black/20 transition-shadow hover:shadow-xl hover:shadow-black/30">
       {canEdit && (
         <WordEditDialog
-          data={{ word, reading, meaning, tags }}
+          data={{ word, reading, meaning, tags, id }}
           update={update}
         />
       )}

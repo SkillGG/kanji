@@ -1,23 +1,25 @@
 import {
-  reading as wordToReading,
+  customtag,
+  tag,
   tagToKanji,
   tagToWord,
-  tag,
-  customtag,
   word,
+  reading as wordToReading,
 } from "@/drizzle/schema";
-import type { DrizzleClient } from ".";
+import { and, asc, eq, exists, inArray, like, sql } from "drizzle-orm";
 import {
-  and,
-  arrayContains,
-  asc,
-  eq,
-  exists,
-  inArray,
-  like,
-  or,
-  sql,
-} from "drizzle-orm";
+  HOLE_WILDCARD,
+  isTrainingRange,
+  type CardWord,
+  type GameCard,
+  type HoleCard,
+  type HoleQuestion,
+  type TrainingRange,
+  type WholeCard,
+  type WholeQuestion,
+} from "~/lib/game";
+import type { Seed, SessionScope } from "~/lib/sessionScope";
+import { extractTags } from "~/lib/tags";
 import {
   dedupe,
   inArrTOE,
@@ -27,34 +29,20 @@ import {
   randomizeArray,
   type UnpackSet,
 } from "~/lib/utils";
-import {
-  HOLE_WILDCARD,
-  isTrainingRange,
-  type CardWord,
-  type GameCard,
-  type GameData,
-  type HoleCard,
-  type HoleQuestion,
-  type NoAnswerCard,
-  type TrainingRange,
-  type WholeCard,
-  type WholeQuestion,
-} from "~/lib/game";
-import type { Seed, SessionScope } from "~/lib/sessionScope";
-import { extractTags } from "~/lib/tags";
+import type { DrizzleClient } from ".";
 
 import chalk from "chalk";
 import { containsKanji } from "~/lib/jp";
 
 export const setWordTags = async (
   db: DrizzleClient,
-  word: string,
+  wordId: number,
   tags: string[],
 ) => {
   return await db.transaction(async (tx) => {
-    await tx.delete(tagToWord).where(eq(tagToWord.word, word));
+    await tx.delete(tagToWord).where(eq(tagToWord.word, wordId));
     const newTags = dedupe(
-      tags.map((tag) => ({ word, tag })),
+      tags.map((tag) => ({ word: wordId, tag })),
       (a, b) => a.word === b.word && b.tag === a.tag,
     );
     if (newTags.length) {
@@ -90,13 +78,14 @@ export const setKanjiTags = async (
 
 export const setWordReading = async (
   db: DrizzleClient,
+  wordId: number,
   word: string,
   reading: string[],
 ) => {
   return await db.transaction(async (tx) => {
-    await tx.delete(wordToReading).where(eq(wordToReading.word, word));
+    await tx.delete(wordToReading).where(eq(wordToReading.wordId, wordId));
     const newReadings = dedupe(
-      reading.map((reading) => ({ word, reading })),
+      reading.map((reading) => ({ word, wordId, reading })),
       (a, b) => a.word === b.word && b.reading === a.reading,
     );
     if (newReadings.length) await tx.insert(wordToReading).values(newReadings);

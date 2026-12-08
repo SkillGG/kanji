@@ -80,3 +80,7 @@ export function autoGuessReading(word: string, reading: string): string[] {
   let gIdx = 1;
   return segments.flatMap((s) => (!s.kana ? [match[gIdx++] ?? ""] : [""]));
 }
+
+export const normalizeIterationMark = (str: string) => {
+  return str.replace(/([\p{sc=Han}])(々|ゝ)/gu, "$1$1");
+};

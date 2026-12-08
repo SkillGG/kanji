@@ -1,20 +1,14 @@
 "use client";
 
 import { cn } from "cn";
-import { Fragment, useEffect, useState } from "react";
-import { scopeToSearchParams, type SessionScope } from "~/lib/sessionScope";
-import { api } from "~/trpc/react";
-import { Spinner } from "~/app/_components/spinnerOn";
-import { parseServerSearchParams, randomInt } from "~/lib/utils";
-import type {
-  CardSessionStats,
-  GameCard,
-  GameData,
-  HoleCard,
-  WholeCard,
-} from "~/lib/game";
-import { HoleGame } from "./hole";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Spinner } from "~/app/_components/spinnerOn";
+import type { CardSessionStats, GameCard, GameData } from "~/lib/game";
+import { scopeToSearchParams, type SessionScope } from "~/lib/sessionScope";
+import { randomInt } from "~/lib/utils";
+import { api } from "~/trpc/react";
+import { HoleGame } from "./hole";
 import { WholeGame } from "./whole";
 
 const Splashes = ["Loading game content", "Thinking up tests"] as const;

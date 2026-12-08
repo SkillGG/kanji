@@ -1,5 +1,5 @@
 import type { Metadata } from "next/dist/types";
-import Seed from "./seed";
+import { Seed } from "./seed";
 
 export const metadata: Metadata = {
   title: "Seed DB",

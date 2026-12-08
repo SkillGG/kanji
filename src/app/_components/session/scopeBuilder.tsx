@@ -1,7 +1,10 @@
 "use client";
 
+import { cn } from "cn";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Skeleton } from "~/components/ui/skeleton";
+import type { Tag, TagType, Training } from "~/lib/game";
 import {
   DEFAULT_SESSION_SCOPE,
   loadStoredSessionScope,
@@ -14,12 +17,9 @@ import {
   type SessionScope,
 } from "~/lib/sessionScope";
 import { getFullTagName, SPECIAL_TAGS } from "~/lib/tags";
+import { RANDOM_NUMS } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { CustomRange } from "./customRange";
-import { cn } from "cn";
-import { Skeleton } from "~/components/ui/skeleton";
-import { RANDOM_NUMS } from "~/lib/utils";
-import type { Tag, TagType, Training } from "~/lib/game";
 
 const MODE_META: Record<
   SessionMode,

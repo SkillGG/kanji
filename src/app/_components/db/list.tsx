@@ -1,30 +1,33 @@
 "use client";
 
-import { AddKanjiRecord, AddWordRecord } from "./addRecords";
-import { KanjiRecord, WordRecord } from "./records";
-import { WORDSPERPAGE, KANJIPERPAGE } from "~/lib/db";
+import { cn } from "cn";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { KANJIPERPAGE, WORDSPERPAGE } from "~/lib/db";
+import { useDebounce } from "~/lib/hooks";
+import { SEARCH_PARAMS, URLSearchParamsWithDefault } from "~/lib/searchParams";
 import { api } from "~/trpc/react";
 import { SpinnerOrText } from "../spinnerOn";
-import { cn } from "cn";
-import { useDebounce } from "~/lib/hooks";
+import { AddKanjiRecord, AddWordRecord } from "./addRecords";
+import { KanjiRecord, WordRecord } from "./records";
 
 export const DBList = () => {
   const searchParams = useSearchParams();
   const router = useRouter();
 
   const [_wpage, setWpage] = useState(
-    () => +(searchParams.get("wpage") ?? 0) || 0,
+    () => +(searchParams.get(SEARCH_PARAMS.WORD_PAGE) ?? 0) || 0,
   );
   const [_kpage, setKpage] = useState(
-    () => +(searchParams.get("kpage") ?? 0) || 0,
+    () => +(searchParams.get(SEARCH_PARAMS.KANJI_PAGE) ?? 0) || 0,
   );
   const [wpp, setWpp] = useState(
-    () => +(searchParams.get("wpp") ?? 0) || WORDSPERPAGE,
+    () =>
+      +(searchParams.get(SEARCH_PARAMS.WORDS_PER_PAGE) ?? 0) || WORDSPERPAGE,
   );
   const [kpp, setKpp] = useState(
-    () => +(searchParams.get("kpp") ?? 0) || KANJIPERPAGE,
+    () =>
+      +(searchParams.get(SEARCH_PARAMS.KANJI_PER_PAGE) ?? 0) || KANJIPERPAGE,
   );
   const [_kanjiSearch, setKanjiSearch] = useState("");
   const [_wordSearch, setWordSearch] = useState("");
@@ -35,12 +38,14 @@ export const DBList = () => {
   const { value: kpage } = useDebounce(_kpage, { delay: 50 });
 
   useEffect(() => {
-    const newWpage = +(searchParams.get("wpage") ?? 0) || 0;
-    const newKpage = +(searchParams.get("kpage") ?? 0) || 0;
-    const newWpp = +(searchParams.get("wpp") ?? 0) || WORDSPERPAGE;
-    const newKpp = +(searchParams.get("kpp") ?? 0) || KANJIPERPAGE;
-    const newKanjiSearch = searchParams.get("qk") ?? "";
-    const newWordSearch = searchParams.get("qw") ?? "";
+    const newWpage = +(searchParams.get(SEARCH_PARAMS.WORD_PAGE) ?? 0) || 0;
+    const newKpage = +(searchParams.get(SEARCH_PARAMS.KANJI_PAGE) ?? 0) || 0;
+    const newWpp =
+      +(searchParams.get(SEARCH_PARAMS.WORDS_PER_PAGE) ?? 0) || WORDSPERPAGE;
+    const newKpp =
+      +(searchParams.get(SEARCH_PARAMS.KANJI_PER_PAGE) ?? 0) || KANJIPERPAGE;
+    const newKanjiSearch = searchParams.get(SEARCH_PARAMS.KANJI_QUERY) ?? "";
+    const newWordSearch = searchParams.get(SEARCH_PARAMS.WORD_QUERY) ?? "";
     setWpage(newWpage);
     setKpage(newKpage);
     setWpp(newWpp);
@@ -50,23 +55,14 @@ export const DBList = () => {
   }, [searchParams]);
 
   useEffect(() => {
-    const nParams = new URLSearchParams([...searchParams.entries()]);
-    const toggleParam = (
-      k: string,
-      v: string | number,
-      def?: string | number,
-    ) => {
-      nParams.set(k, `${v}`);
-      if ((def !== undefined && def === v) || (def === undefined && !v))
-        nParams.delete(k);
-    };
-    toggleParam("kpage", _kpage);
-    toggleParam("wpage", _wpage);
-    toggleParam("kpp", kpp, KANJIPERPAGE);
-    toggleParam("wpp", wpp, WORDSPERPAGE);
-    toggleParam("qk", kanjiSearch);
-    toggleParam("qw", wordSearch);
-    router.replace(`?${nParams}`);
+    const params = new URLSearchParamsWithDefault(searchParams);
+    params.set(SEARCH_PARAMS.KANJI_PAGE, _kpage);
+    params.set(SEARCH_PARAMS.WORD_PAGE, _wpage);
+    params.set(SEARCH_PARAMS.KANJI_PER_PAGE, kpp, KANJIPERPAGE);
+    params.set(SEARCH_PARAMS.WORDS_PER_PAGE, wpp, WORDSPERPAGE);
+    params.set(SEARCH_PARAMS.KANJI_QUERY, kanjiSearch);
+    params.set(SEARCH_PARAMS.WORD_QUERY, wordSearch);
+    router.replace(`?${params}`);
   }, [_kpage, _wpage, kpp, wpp, kanjiSearch, wordSearch]);
 
   const { data: wordCount = 0 } = api.db.countWords.useQuery({
@@ -137,6 +133,7 @@ export const DBList = () => {
             text={words.map((w, i) => {
               return (
                 <WordRecord
+                  id={w.id}
                   key={w.word}
                   nth={i}
                   word={w.word}

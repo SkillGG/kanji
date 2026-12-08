@@ -1,26 +1,15 @@
-import { readFile } from "fs/promises";
 import { z } from "zod";
 
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 
 export type DicEntry = {
-  ent_seq: string;
-  k_ele: { word: string[]; info: string[] }[];
-  r_ele: { readings: string[]; info: string[] }[];
+  id: string;
+  representation: { word: string; info: string[] }[];
+  reading: { reading: string; info: string[] }[];
   sense: { pos: string[]; glos: string[]; info: string[] }[];
 };
 
 import KanjiData from ".assets/jmdict.json";
-import { containsKanji } from "~/lib/jp";
-import { KANJIPERPAGE, qb, WORDSPERPAGE } from "~/lib/db";
-import {
-  dedupe,
-  escapeRegexPattern,
-  getFullWordRading,
-  hasDefinedProp,
-  isTruthy,
-  type Solid,
-} from "~/lib/utils";
 import {
   kanji,
   reading,
@@ -32,8 +21,6 @@ import {
 } from "@/drizzle/schema";
 import {
   and,
-  arrayContains,
-  count,
   EmptyFilter,
   eq,
   exists,
@@ -43,9 +30,18 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import type { KanjiRecordData } from "~/app/_components/db/records";
+import { KANJIPERPAGE, qb, WORDSPERPAGE } from "~/lib/db";
+import { containsKanji } from "~/lib/jp";
+import {
+  dedupe,
+  escapeRegexPattern,
+  hasDefinedProp,
+  isTruthy,
+  type Solid,
+} from "~/lib/utils";
 import { setKanjiTags, setWordReading, setWordTags } from "~/server/db/crud";
 import { getChunkedKanjiData } from "./external";
-import type { KanjiRecordData } from "~/app/_components/db/records";
 
 const wT = word;
 const kT = kanji;
@@ -123,8 +119,8 @@ const jaCollator = new Intl.Collator("ja");
 const getSortedSeedData = () => {
   if (!cachedSeedData) {
     cachedSeedData = [...(KanjiData as DicEntry[])].sort((a, b) => {
-      const aReading = a.r_ele?.[0]?.readings[0] ?? "";
-      const bReading = b.r_ele?.[0]?.readings[0] ?? "";
+      const aReading = a.reading?.[0]?.reading ?? "";
+      const bReading = b.reading?.[0]?.reading ?? "";
       return jaCollator.compare(aReading, bReading);
     });
   }
@@ -227,7 +223,6 @@ export const dbRouter = createTRPCRouter({
           meaning: z.string().array().optional().nullable(),
           onyomi: z.string().array().optional(),
           kunyomi: z.string().array().optional(),
-          words: z.string().array().optional(),
           sentences: z.string().array().optional(),
           tags: z.string().array().optional(),
         }),
@@ -284,45 +279,61 @@ export const dbRouter = createTRPCRouter({
           }
         }
 
-        // update words
-        const wordUpdates = input.filter((i) => hasDefinedProp(i, "words"));
-        if (wordUpdates.length) {
-          await tx.delete(wordToKanji).where(
-            inArray(
-              wordToKanji.kanji,
-              wordUpdates.map((i) => i.kanji),
-            ),
-          );
+        // Auto-link any existing words in DB that contain these kanji
+        const kanjis = dedupe(input.map((i) => i.kanji));
+        const matchingWords = await tx
+          .select({ id: word.id, word: word.word })
+          .from(word)
+          .where(or(...kanjis.map((k) => like(word.word, `%${k}%`))));
 
-          const wordLinks = wordUpdates.flatMap((i) =>
-            dedupe(i.words).map((w) => ({ kanji: i.kanji, word: w })),
-          );
-          if (wordLinks.length) {
-            await tx.insert(wordToKanji).values(wordLinks);
-          }
+        const wordLinks = matchingWords.flatMap((w) =>
+          kanjis
+            .filter((k) => w.word.includes(k))
+            .map((k) => ({ kanji: k, word: w.id })),
+        );
+
+        if (wordLinks.length > 0) {
+          await tx.insert(wordToKanji).values(wordLinks).onConflictDoNothing();
         }
       });
     }),
   updateWordReadingMultiple: publicProcedure
-    .input(z.object({ word: z.string(), reading: z.string().array() }).array())
+    .input(z.object({ id: z.number(), reading: z.string().array() }).array())
     .mutation(async ({ ctx, input }) => {
       if (!input.length) return;
       await ctx.db.transaction(async (tx) => {
         // remove old readings
         await tx.delete(reading).where(
           inArray(
-            reading.word,
-            input.map((w) => w.word),
+            reading.wordId,
+            input.map((w) => w.id),
           ),
         );
+
+        const words = await tx
+          .select({ word: word.word, id: word.id })
+          .from(word)
+          .where(
+            inArray(
+              word.id,
+              input.map((i) => i.id),
+            ),
+          );
 
         const readingInserts = dedupe(
           input
             .filter((q) => q.reading.length)
-            .flatMap((w) =>
-              w.reading.map((r) => ({ word: w.word, reading: r })),
-            ),
-          (a, b) => a.word === b.word && a.reading === b.reading,
+            .flatMap((w) => {
+              const wx = words.find((x) => x.id === w.id);
+              if (!wx) return null;
+              return w.reading.map((r) => ({
+                word: wx.word,
+                wordId: w.id,
+                reading: r,
+              }));
+            })
+            .filter(isTruthy),
+          (a, b) => a.wordId === b.wordId && a.reading === b.reading,
         );
 
         if (readingInserts.length) {
@@ -333,6 +344,7 @@ export const dbRouter = createTRPCRouter({
   updateWord: publicProcedure
     .input(
       z.object({
+        wordId: z.number(),
         word: z.string(),
         reading: z.string().array(),
         meaning: z.string().array().optional().nullable(),
@@ -341,20 +353,35 @@ export const dbRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       return await ctx.db.transaction(async (tx) => {
-        if (input.meaning !== undefined)
-          // update word
-          await tx
-            .update(word)
-            .set({
-              meaning: input.meaning ?? [],
-            })
-            .where(eq(word.word, input.word));
+        // update word
+        await tx
+          .update(word)
+          .set({
+            word: input.word,
+            meaning: input.meaning ?? (input.meaning === null ? [] : undefined),
+          })
+          .where(eq(word.id, input.wordId));
 
         // update reading
-        await setWordReading(tx, input.word, input.reading);
+        await setWordReading(tx, input.wordId, input.word, input.reading);
 
         // update tags
-        await setWordTags(tx, input.word, input.tags);
+        await setWordTags(tx, input.wordId, input.tags);
+
+        // update kanjis
+        await tx.delete(wordToKanji).where(eq(wordToKanji.word, input.wordId));
+        const kanjiChars = dedupe(
+          [...input.word].filter((k) => containsKanji(k)),
+        );
+        if (kanjiChars.length) {
+          await tx
+            .insert(kanji)
+            .values(kanjiChars.map((k) => ({ kanji: k })))
+            .onConflictDoNothing();
+          await tx
+            .insert(wordToKanji)
+            .values(kanjiChars.map((k) => ({ kanji: k, word: input.wordId })));
+        }
       });
     }),
   addKanji: publicProcedure
@@ -389,23 +416,26 @@ export const dbRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       return await ctx.db.transaction(async (tx) => {
-        await tx
+        const w = await tx
           .insert(word)
-          .values({ word: input.word, meaning: input.meaning ?? [] });
-        await setWordReading(tx, input.word, input.reading);
-        await setWordTags(tx, input.word, input.tags);
+          .values({ word: input.word, meaning: input.meaning ?? [] })
+          .returning({ id: word.id });
+        const w0 = w[0];
+        if (!w || !w0) throw new Error("Could not insert word to DB");
+        await setWordReading(tx, w0.id, input.word, input.reading);
+        await setWordTags(tx, w0.id, input.tags);
 
         const kanjiToInsert = dedupe(
           [...input.word].filter((k) => containsKanji(k)),
-        ).map((k) => ({ kanji: k, word: input.word }));
+        ).map((k) => ({ kanji: k, word: w0.id }));
         if (kanjiToInsert.length)
           await tx.insert(wordToKanji).values(kanjiToInsert);
       });
     }),
   removeWord: publicProcedure
-    .input(z.object({ word: z.string() }))
+    .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
-      return await ctx.db.delete(word).where(eq(word.word, input.word));
+      return await ctx.db.delete(word).where(eq(word.id, input.id));
     }),
   removeKanji: publicProcedure
     .input(z.object({ kanji: z.string() }))
@@ -467,57 +497,68 @@ export const dbRouter = createTRPCRouter({
 
         // words
 
-        const mergedWords = dedupe(
-          input.words.map((w) => ({
-            word: w.word,
-            meaning: dedupe(w.meaning),
-          })),
-          (a, b) => a.word === b.word,
-          (a, b) => ({
-            word: a.word,
-            meaning: dedupe([...a.meaning, ...b.meaning]),
-          }),
-        );
+        const cleanWords = input.words.map((w) => ({
+          ...w,
+          meaning: dedupe(w.meaning),
+          reading: dedupe(w.reading),
+          tags: dedupe(w.tags),
+        }));
 
-        const inserted = mergedWords.length
+        const inserted = cleanWords.length
           ? await tx
               .insert(word)
-              .values(mergedWords)
-              .onConflictDoNothing()
-              .returning({ word: word.word })
+              .values(
+                cleanWords.map((w) => ({
+                  word: w.word,
+                  meaning: w.meaning,
+                })),
+              )
+              .returning({ id: word.id })
           : [];
 
-        const insertedSet = new Set(inserted.map((r) => r.word));
-        const failedWords = mergedWords
-          .filter((w) => !insertedSet.has(w.word))
-          .map((w) => w.word);
+        const validWords = cleanWords
+          .map((w, idx) => {
+            const id = inserted[idx]?.id;
+            return id !== undefined ? { ...w, wordId: id } : null;
+          })
+          .filter(isTruthy);
 
-        const validWords = input.words.filter((w) => insertedSet.has(w.word));
+        const failedWords = cleanWords
+          .filter((_, idx) => inserted[idx]?.id === undefined)
+          .map((w) => w.word);
 
         // readings
 
         const readingLinks = dedupe(
           validWords.flatMap((vw) =>
-            vw.reading.map((reading) => ({ word: vw.word, reading })),
+            vw.reading.map((r) => ({
+              wordId: vw.wordId,
+              word: vw.word,
+              reading: r,
+            })),
           ),
-          (a, b) => a.word === b.word && a.reading === b.reading,
+          (a, b) => a.wordId === b.wordId && a.reading === b.reading,
         );
-        if (readingLinks.length) await tx.insert(reading).values(readingLinks);
+        if (readingLinks.length) {
+          await tx.insert(reading).values(readingLinks);
+        }
 
         // tagToWord
         const tagLinks = dedupe(
           validWords.flatMap((vw) =>
-            vw.tags.map((tag) => ({ word: vw.word, tag })),
+            vw.tags.map((t) => ({ word: vw.wordId, tag: t })),
           ),
           (a, b) => a.word === b.word && a.tag === b.tag,
         );
-        if (tagLinks.length) await tx.insert(tagToWord).values(tagLinks);
+        if (tagLinks.length) {
+          await tx.insert(tagToWord).values(tagLinks);
+        }
 
         // wordToKanji
         const wtkLinks = validWords.flatMap((vw) =>
           [...new Set([...vw.word])]
             .filter((k) => containsKanji(k))
-            .map((kanji) => ({ word: vw.word, kanji })),
+            .map((kanji) => ({ word: vw.wordId, kanji })),
         );
         if (wtkLinks.length) await tx.insert(wordToKanji).values(wtkLinks);
 
@@ -536,7 +577,6 @@ export const dbRouter = createTRPCRouter({
       if (!fnd) {
         return { seedData: data.slice(...slice), len: data.length };
       }
-      console.log("You set fnd in seed! This may take a while!");
       const pattern = /^\/(?<pattern>.*?)\/(?<flags>)$/.exec(fnd);
       const escapedFind = `${escapeRegexPattern(fnd)}`;
       const rx = new RegExp(
@@ -557,15 +597,11 @@ export const dbRouter = createTRPCRouter({
               s.pos.some((x) => !!x.match(rx)) ||
               s.info.some((x) => !!x.match(rx)),
           ) ||
-          q.k_ele.some(
-            (s) =>
-              s.info.some((x) => !!x.match(rx)) ||
-              s.word.some((x) => !!x.match(rx)),
+          q.representation.some(
+            (s) => s.info.some((x) => !!x.match(rx)) || s.word.match(rx),
           ) ||
-          q.r_ele.some(
-            (s) =>
-              s.info.some((x) => !!x.match(rx)) ||
-              s.readings.some((x) => !!x.match(rx)),
+          q.reading.some(
+            (s) => s.info.some((x) => !!x.match(rx)) || s.reading.match(rx),
           )
         );
       });

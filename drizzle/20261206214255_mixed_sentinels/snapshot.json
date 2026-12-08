@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "129403b6-2d8c-4eea-9a23-5190fc546e60",
+  "prevIds": [
+    "10ec8da3-4805-4506-9815-67c89518528a"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "word",
+        "id"
+      ],
+      "writes": [
+        "s|col|public.word.id",
+        "n|col|public.word.id",
+        "e|col|public.word.id"
+      ],
+      "reads": [
+        "n|tbl|public.word",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "word",
+        "name": "id",
+        "type": "serial",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

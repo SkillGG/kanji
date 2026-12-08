@@ -1,0 +1,401 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "8261fb33-24d3-4b56-8dc1-f97009e82155",
+  "prevIds": [
+    "129403b6-2d8c-4eea-9a23-5190fc546e60"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reading"
+      ],
+      "writes": [
+        "s|fk|public.reading.reading_word_word_word_fkey",
+        "n|fk|public.reading.reading_word_word_word_fkey",
+        "e|fk|public.reading.reading_word_word_word_fkey",
+        "n|con|public.reading.reading_word_word_word_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reading",
+        "n|sch|public",
+        "e|col|public.reading.word"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tagToWord"
+      ],
+      "writes": [
+        "s|fk|public.tagToWord.tagToWord_word_word_word_fkey",
+        "n|fk|public.tagToWord.tagToWord_word_word_word_fkey",
+        "e|fk|public.tagToWord.tagToWord_word_word_word_fkey",
+        "n|con|public.tagToWord.tagToWord_word_word_word_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tagToWord",
+        "n|sch|public",
+        "e|col|public.tagToWord.word"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "wordToKanji"
+      ],
+      "writes": [
+        "s|fk|public.wordToKanji.wordToKanji_word_word_word_fkey",
+        "n|fk|public.wordToKanji.wordToKanji_word_word_word_fkey",
+        "e|fk|public.wordToKanji.wordToKanji_word_word_word_fkey",
+        "n|con|public.wordToKanji.wordToKanji_word_word_word_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.wordToKanji",
+        "n|sch|public",
+        "e|col|public.wordToKanji.word"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "reading",
+        "wordId"
+      ],
+      "writes": [
+        "s|col|public.reading.wordId",
+        "n|col|public.reading.wordId",
+        "e|col|public.reading.wordId"
+      ],
+      "reads": [
+        "n|tbl|public.reading",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reading"
+      ],
+      "writes": [
+        "s|pk|public.reading"
+      ],
+      "reads": [
+        "n|tbl|public.reading",
+        "n|sch|public",
+        "n|col|public.reading.wordId",
+        "n|col|public.reading.reading"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.reading.reading.word"
+      ],
+      "sqlHash": "2707901c1711e191"
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "word"
+      ],
+      "writes": [
+        "s|pk|public.word"
+      ],
+      "reads": [
+        "n|tbl|public.word",
+        "n|sch|public",
+        "n|col|public.word.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.word.word"
+      ],
+      "sqlHash": "9252878b913f85a8"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tagToWord",
+        "word"
+      ],
+      "writes": [
+        "s|colprop|public.tagToWord.word.type",
+        "s|colprop|public.tagToWord.word.default"
+      ],
+      "reads": [
+        "n|tbl|public.tagToWord",
+        "n|sch|public",
+        "n|col|public.tagToWord.word"
+      ],
+      "sqlHash": "783a7eb601661f8e"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "wordToKanji",
+        "word"
+      ],
+      "writes": [
+        "s|colprop|public.wordToKanji.word.type",
+        "s|colprop|public.wordToKanji.word.default"
+      ],
+      "reads": [
+        "n|tbl|public.wordToKanji",
+        "n|sch|public",
+        "n|col|public.wordToKanji.word"
+      ],
+      "sqlHash": "a32f11abc56e70cd"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "word",
+        "idx_word_word"
+      ],
+      "writes": [
+        "s|idx|public.idx_word_word",
+        "n|idx|public.idx_word_word",
+        "e|idx|public.idx_word_word",
+        "n|rel|public.idx_word_word"
+      ],
+      "reads": [
+        "n|tbl|public.word",
+        "n|sch|public",
+        "n|col|public.word.word"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reading"
+      ],
+      "writes": [
+        "s|fk|public.reading.reading_wordId_word_id_fkey",
+        "n|fk|public.reading.reading_wordId_word_id_fkey",
+        "e|fk|public.reading.reading_wordId_word_id_fkey",
+        "n|con|public.reading.reading_wordId_word_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reading",
+        "n|sch|public",
+        "n|tbl|public.word",
+        "n|sch|public",
+        "n|col|public.reading.wordId",
+        "n|col|public.word.id",
+        "e|uniqueness|public.word.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tagToWord"
+      ],
+      "writes": [
+        "s|fk|public.tagToWord.tagToWord_word_word_id_fkey",
+        "n|fk|public.tagToWord.tagToWord_word_word_id_fkey",
+        "e|fk|public.tagToWord.tagToWord_word_word_id_fkey",
+        "n|con|public.tagToWord.tagToWord_word_word_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tagToWord",
+        "n|sch|public",
+        "n|tbl|public.word",
+        "n|sch|public",
+        "n|col|public.tagToWord.word",
+        "n|col|public.word.id",
+        "e|uniqueness|public.word.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "wordToKanji"
+      ],
+      "writes": [
+        "s|fk|public.wordToKanji.wordToKanji_word_word_id_fkey",
+        "n|fk|public.wordToKanji.wordToKanji_word_word_id_fkey",
+        "e|fk|public.wordToKanji.wordToKanji_word_word_id_fkey",
+        "n|con|public.wordToKanji.wordToKanji_word_word_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.wordToKanji",
+        "n|sch|public",
+        "n|tbl|public.word",
+        "n|sch|public",
+        "n|col|public.wordToKanji.word",
+        "n|col|public.word.id",
+        "e|uniqueness|public.word.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reading",
+        "name": "wordId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "word",
+        "name": "idx_word_word",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "word",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reading",
+        "name": "reading_wordId_word_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "wordId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "word",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tagToWord",
+        "name": "tagToWord_word_word_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "word"
+        ],
+        "schemaTo": "public",
+        "tableTo": "word",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wordToKanji",
+        "name": "wordToKanji_word_word_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "word"
+        ],
+        "schemaTo": "public",
+        "tableTo": "word",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"reading\",\"reading_word_word_word_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"tagToWord\",\"tagToWord_word_word_word_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"wordToKanji\",\"wordToKanji_word_word_word_fkey\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"tagToWord\",\"word\"]",
+      "set": {
+        "type": "integer"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"wordToKanji\",\"word\"]",
+      "set": {
+        "type": "integer"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"reading\",\"reading_pkey\"]",
+      "set": {
+        "columns": [
+          "wordId",
+          "reading"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"word\",\"word_pkey\"]",
+      "set": {
+        "columns": [
+          "id"
+        ]
+      }
+    }
+  ]
+}

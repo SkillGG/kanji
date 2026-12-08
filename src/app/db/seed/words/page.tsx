@@ -52,13 +52,13 @@ export default function Home() {
         )}
         disabled={mutatingWords}
         onClick={() => {
-          const fWords: { word: string; reading: string[] }[] = [];
+          const fWords: { word: string; reading: string[]; id: number }[] = [];
           for (const tu of toUpdate) {
             let fW = fWords.find((w) => w.word === tu.word);
             if (!fW) {
               const orW = words?.find((w) => w.word === tu.word);
               if (!orW) continue;
-              fW = { word: orW.word, reading: orW.reading };
+              fW = { word: orW.word, reading: orW.reading, id: orW.id };
               fWords.push(fW);
             }
             fW.reading = fW.reading.map((r) =>

@@ -4,15 +4,15 @@ import * as schema from "./schema";
 export const relations = defineRelations(schema, (r) => ({
   word: {
     reading: r.many.reading({
-      from: r.word.word,
-      to: r.reading.word,
+      from: r.word.id,
+      to: r.reading.wordId,
     }),
     tag: r.many.tag({
-      from: r.word.word.through(r.tagToWord.word),
+      from: r.word.id.through(r.tagToWord.word),
       to: r.tag.name.through(r.tagToWord.tag),
     }),
     kanji: r.many.kanji({
-      from: r.word.word.through(r.wordToKanji.word),
+      from: r.word.id.through(r.wordToKanji.word),
       to: r.kanji.kanji.through(r.wordToKanji.kanji),
     }),
   },
@@ -25,7 +25,7 @@ export const relations = defineRelations(schema, (r) => ({
   tag: {
     word: r.many.word({
       from: r.tag.name.through(r.tagToWord.tag),
-      to: r.word.word.through(r.tagToWord.word),
+      to: r.word.id.through(r.tagToWord.word),
     }),
     kanji: r.many.kanji({
       from: r.tag.name.through(r.tagToKanji.tag),

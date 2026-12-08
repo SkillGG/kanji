@@ -1,3 +1,7 @@
+export default function Page() {
+  return <></>;
+}
+
 // "use client";
 
 // import { Fragment, useState } from "react";

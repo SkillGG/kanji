@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useState, useEffect, Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { autoGuessReading, containsKanji } from "~/lib/jp";
 
 const redot = (arr: string[]): string[] => {

@@ -5,6 +5,74 @@ export type UnpackSet<T> = T extends Set<infer Q> ? Q : never;
 
 export const noop = <T>(...n: T[]): void => {};
 
+export const Multiset = {
+  equals: <T>(
+    a: T[],
+    b: T[],
+    options: {
+      comparator?: (a: T, b: T) => boolean;
+      order?: "agnostic" | "ordered";
+    } = {},
+  ) => {
+    let { order = "agnostic", comparator = (a, b) => a === b } = options;
+    if (a.length !== b.length) return false;
+    if (order === "agnostic") {
+      const bc = [...b];
+      for (const av of a) {
+        const fi = bc.findIndex((vb) => comparator(av, vb));
+        if (fi === -1) return false;
+        bc.splice(fi, 1);
+      }
+      return true;
+    } else
+      return a.every((va, i) => {
+        return va === undefined
+          ? b[i] === undefined
+          : b[i] !== undefined && comparator(va, b[i]);
+      });
+  },
+  get same() {
+    return this.equals;
+  },
+  get eq() {
+    return this.same;
+  },
+  get isEqual() {
+    return this.same;
+  },
+  difference: <T>(
+    a: T[],
+    b: T[],
+    options?: { comparator?: (a: T, b: T) => boolean },
+  ): T[] => {
+    let { comparator = (a: T, b: T) => a === b } = options ?? {};
+    const diff: T[] = [...b];
+    const unmatched: T[] = [];
+    if (Multiset.equals(a, b, { ...options, order: "agnostic" })) return [];
+    for (const va of a) {
+      const fi = diff.findIndex((vb) => comparator(va, vb));
+      if (fi === -1)
+        // not in diff
+        unmatched.push(va);
+      else diff.splice(fi, 1);
+    }
+    return [...unmatched, ...diff];
+  },
+  get symmetricDifference() {
+    return this.difference;
+  },
+  get symdiff() {
+    return this.difference;
+  },
+  replaceValue: <T>(arr: T[], idx: number, fn: (item: T) => T): T[] =>
+    arr.map((item, i) => (i === idx ? fn(item) : item)),
+  get patch() {
+    return this.replaceValue;
+  },
+};
+
+export const mset = Multiset;
+
 export const escapeRegexPattern = (s: string) => {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
@@ -26,6 +94,8 @@ export const toggleMultiple = <T>(
   }
   return ret;
 };
+export const toggle = <T>(a: T[], b: T, predicate?: (a: T, b: T) => boolean) =>
+  toggleMultiple(a, [b], predicate);
 
 export const pushIfNotIn = <T>(
   a: T[],
@@ -160,6 +230,22 @@ export const dedupe = <T>(
   }
 };
 
+export const merge = <T>(
+  arrA: T[],
+  arrB: T[],
+  pred?: (a: T, b: T) => boolean,
+  merge?: (a: T, b: T) => T,
+): T[] => {
+  if (!pred && !merge) return [...new Set([...arrA, ...arrB])];
+  else {
+    let nA: T[] = [];
+    for (const o of [...arrA, ...arrB]) {
+      nA = pushIfNotIn(nA, [o], pred, merge);
+    }
+    return nA;
+  }
+};
+
 export type ServerError = {
   message: string;
 };
@@ -176,10 +262,4 @@ export const setTimeoutAsync = <T>(fn: () => T, delay: number): Promise<T> => {
   });
 };
 
-const logged: string[] = [];
-export const logOnce = (tag: string, ...log: any) => {
-  if (!logged.includes(tag)) {
-    logged.push(tag);
-    console.log(`[${tag}]: `, ...log);
-  }
-};
+export type Weaken<T, k extends keyof T> = Omit<T, k> & Partial<Pick<T, k>>;
