@@ -134,7 +134,7 @@ export const DBList = () => {
               return (
                 <WordRecord
                   id={w.id}
-                  key={w.word}
+                  key={w.id}
                   nth={i}
                   word={w.word}
                   meaning={w.meaning}

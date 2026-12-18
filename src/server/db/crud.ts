@@ -101,9 +101,9 @@ const buildTagFilter = (wTags: string[], kTags: string[]) => {
   return conditions.length ? { OR: conditions } : undefined;
 };
 
-const buildWordFilter = (words: string[], kanji: string[]) => {
+const buildWordFilter = (words: number[], kanji: string[]) => {
   const filters = [
-    ...(words.length ? [{ word: { in: words } }] : []),
+    ...(words.length ? [{ id: { in: words } }] : []),
     ...(kanji.length
       ? [{ RAW: (t: typeof word) => sql`${t.word} ~ ${`[${kanji.join("")}]`}` }]
       : []),
@@ -113,6 +113,7 @@ const buildWordFilter = (words: string[], kanji: string[]) => {
 };
 
 type FullDBWordRecord = {
+  id: number;
   word: string;
   meaning: string[];
   kanji: {
@@ -127,6 +128,7 @@ type FullDBWordRecord = {
 };
 
 type FullWordRecord = {
+  id: number;
   word: string;
   meaning: string[];
   kanji: {
@@ -153,6 +155,7 @@ const parseDBWordRecords = (words: FullDBWordRecord[]): FullWordRecord[] => {
     reading: w.reading.map((r) => r.reading ?? r.raw ?? "").filter(isTruthy),
     tag: w.tag.map((t) => t.name),
     word: w.word,
+    id: w.id,
   }));
 };
 
@@ -170,7 +173,7 @@ export const getWords = async (
       }
     : { ...buildTagFilter(tags?.words ?? [], tags?.kanji ?? []) };
   const words: FullDBWordRecord[] = await db.query.word.findMany({
-    columns: { word: true, meaning: true },
+    columns: { word: true, meaning: true, id: true },
     with: {
       kanji: {
         with: {
@@ -321,7 +324,7 @@ export const getRandomCards = async (
   };
 }> => {
   const words = await db.query.word.findMany({
-    columns: { word: true, meaning: true },
+    columns: { id: true, word: true, meaning: true },
     with: {
       kanji: {
         with: {
@@ -347,7 +350,7 @@ export const getRandomCards = async (
           ...buildTagFilter(scope.wTags, scope.kTags),
         }
       : { ...buildTagFilter(scope.wTags, scope.kTags) },
-    orderBy: (t) => [sql`md5(${t.word} || ${seed})`, asc(t.word)],
+    orderBy: (t) => [sql`md5(${t.word}|| ${t.id} || ${seed})`, asc(t.word)],
     limit: page_size + 1,
     offset: page * page_size,
   });
@@ -405,7 +408,7 @@ export const findPossibleAnswers = async (
   const [hole, whole] = await Promise.all([
     holeCards.length
       ? db.query.word.findMany({
-          columns: { word: true, meaning: true },
+          columns: { id: true, word: true, meaning: true },
           with: { reading: { columns: { raw: true } } },
           where: {
             OR: holeCards.map((hc) => ({
@@ -426,6 +429,7 @@ export const findPossibleAnswers = async (
       ? db.query.word.findMany({
           columns: {
             meaning: true,
+            id: true,
             word: true,
           },
           with: {
@@ -512,15 +516,9 @@ export const findPossibleAnswers = async (
                 q.reading.some((z) => z.raw === r),
               ) && wc.question.meaning.every((z) => q.meaning.includes(z)),
           )
+          .filter((q) => inArrTOE(q.id, scope.customrange?.word))
           .map((pa) => pa.word)
-          .filter(isTruthy)
-          .map((q) => {
-            // console.log(
-            //   chalk.yellow(`(whole) ${wc.word.word} matched on ${q}`),
-            // );
-            return q;
-          })
-          .filter((q) => inArrTOE(q, scope.customrange?.word)),
+          .filter(isTruthy),
       ),
     };
   });
@@ -635,7 +633,7 @@ export const getCustomRangeData = async (
 
 export const getParsedScopeSync = (
   scope: Omit<SessionScope, "customrange"> & {
-    customrange?: { word: string[]; kanji: string[] };
+    customrange?: { word: number[]; kanji: string[] };
   },
 ): ParsedScope => {
   return {

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { OkuriganaInputDialog } from "~/app/_components/okuriganaInput";
 import { JapaneseRuby } from "~/app/_components/ruby";
 import { Spinner, SpinnerOrText } from "~/app/_components/spinnerOn";
@@ -33,11 +33,12 @@ export default function Home() {
   const [okuOpen, setOkuOpen] = useState(false);
 
   const [okuWords, setOkuWords] = useState<
-    { word: string; id: string; reading: string[] }[]
+    { word: string; id: string; reading: string }[]
   >([]);
   const [toUpdate, setToUpdate] = useState<
     { word: string; oldReading: string; newReading: string }[]
   >([]);
+
   return (
     <div
       className={cn(
@@ -77,14 +78,21 @@ export default function Home() {
       <OkuriganaInputDialog
         canClose
         open={okuOpen}
-        words={okuWords}
+        words={okuWords.map((q, i) => ({
+          ...q,
+          reading: {
+            reading: q.reading,
+            id: `${q.word}|${q.reading}`,
+            tags: [],
+          },
+        }))}
         onFinish={() => {
           setOkuWords([]);
           setOkuOpen(false);
         }}
         updateReading={(id, r) => {
-          if (r.length > 1) return;
-          const newReading = r[0];
+          if (!r.reading) return;
+          const newReading = r.reading;
           if (!newReading) return;
           setToUpdate((prev) => {
             const [word, oReading] = id.split("|");
@@ -117,48 +125,64 @@ export default function Home() {
         </div>
       )}
       {!isLoading &&
-        words?.map((w, i) => {
-          return (
-            <div
-              key={`${w.word}_${w.reading}`}
-              className={cn(
-                `flex w-full basis-[49%] justify-around rounded-xl border border-black/50 py-2`,
-                w.word.length > 1 &&
-                  w.reading.some((q) => !q.includes(".")) &&
-                  "border-red-500 bg-red-500/20",
-                toUpdate.find((tu) => tu.word === w.word) &&
-                  "border-purple-500 bg-purple-500/20",
-              )}
-              onClick={() => {
-                setOkuWords(
-                  words
-                    .filter((_, xi) => xi >= i)
-                    .flatMap((xw) =>
-                      xw.reading.map((r) => ({
-                        reading: [r],
-                        word: xw.word,
-                        id: `${xw.word}|${r}`,
-                      })),
-                    ),
-                );
-                setOkuOpen(true);
-              }}
-            >
-              {w.reading.map((r) => {
-                const changed = toUpdate.find(
-                  (x) => x.word === w.word && r === x.oldReading,
-                );
-                return (
-                  <JapaneseRuby
-                    key={`${w.word}_r_${r}`}
-                    reading={changed ? changed.newReading : r}
-                    text={w.word}
-                  />
-                );
-              })}
-            </div>
-          );
-        })}
+        words
+          ?.toSorted((a, b) => {
+            const ai =
+              a.word.length > 1 && a.reading.some((q) => !q.includes("."));
+            const bi =
+              b.word.length > 1 && b.reading.some((q) => !q.includes("."));
+            return ai === bi ? 0 : ai ? -1 : 1;
+          })
+          ?.map((w, i) => {
+            return (
+              <div
+                key={`${w.word}_${w.reading}`}
+                className={cn(
+                  `flex w-full basis-[30%] flex-wrap items-center justify-around rounded-xl border border-black/50 px-2 py-2`,
+
+                  w.word.length > 1 &&
+                    w.reading.some((q) => !q.includes(".")) &&
+                    "border-red-500 bg-red-500/20",
+                  toUpdate.find((tu) => tu.word === w.word) &&
+                    "border-purple-500 bg-purple-500/20",
+                )}
+                onClick={() => {
+                  setOkuWords(
+                    words
+                      .filter((_, xi) => xi >= i)
+                      .flatMap((xw) =>
+                        xw.reading.map((r) => ({
+                          reading: r,
+                          word: xw.word,
+                          id: `${xw.word}|${r}`,
+                        })),
+                      ),
+                  );
+                  setOkuOpen(true);
+                }}
+              >
+                {w.reading.map((r, ix, ax) => {
+                  const changed = toUpdate.find(
+                    (x) => x.word === w.word && r === x.oldReading,
+                  );
+                  return (
+                    <Fragment key={`${w.word}_r_${r}`}>
+                      <JapaneseRuby
+                        reading={changed ? changed.newReading : r}
+                        text={w.word}
+                        className={cn("text-center")}
+                      />
+                      {ix !== ax.length - 1 ? (
+                        <div
+                          className={cn(`h-full border border-black/50`)}
+                        ></div>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            );
+          })}
     </div>
   );
 }

@@ -25,13 +25,14 @@ export type CardWord = {
   kanji: Omit<CardKanji, "words">[];
   meaning: string[];
   word: string;
+  id: number;
   reading: string[];
   tag: string[];
 };
 
 export type Card<Q, T extends "hole" | "whole"> = {
   question: Q;
-  possibleAnswers: string[];
+  possibleAnswers: string[]; // kanji/word answer?
   type: T;
   word: CardWord;
 };
@@ -65,13 +66,22 @@ export type Training = {
 } & TrainingRange;
 
 export type TrainingRange = {
-  word: string[];
+  word: number[];
   kanji: string[];
 };
 
-export const isStringArray = (o: unknown): o is string[] => {
-  return Array.isArray(o) && o.every((q) => typeof q === "string");
+export const isTArray = <T>(
+  o: unknown,
+  checker: (q: unknown) => q is T,
+): o is T[] => {
+  return Array.isArray(o) && o.every((q) => checker(q));
 };
+
+export const isStringArray = (o: unknown) =>
+  isTArray(o, (q) => typeof q === "string");
+
+export const isNumberArray = (o: unknown) =>
+  isTArray(o, (q): q is number => typeof q === "number" && !isNaN(q));
 
 export const isTrainingRange = (o: unknown): o is TrainingRange => {
   return (
@@ -80,7 +90,7 @@ export const isTrainingRange = (o: unknown): o is TrainingRange => {
     "kanji" in o &&
     "word" in o &&
     isStringArray(o.kanji) &&
-    isStringArray(o.word)
+    isNumberArray(o.word)
   );
 };
 

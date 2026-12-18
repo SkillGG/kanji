@@ -20,7 +20,7 @@ export const sessionRouter = createTRPCRouter({
       z.object({
         range: z.object({
           kanji: z.string().array(),
-          word: z.string().array(),
+          word: z.number().array(),
         }),
         id: z.string(),
         sessionID: z.string(),
@@ -77,7 +77,7 @@ export const sessionRouter = createTRPCRouter({
       },
       with: {
         word: {
-          columns: { word: true, meaning: true },
+          columns: { word: true, meaning: true, id: true },
           with: { reading: { columns: { reading: true } } },
         },
       },
@@ -158,7 +158,7 @@ export const sessionRouter = createTRPCRouter({
         range: z
           .object({
             kanji: z.string().array(),
-            word: z.string().array(),
+            word: z.number().array(),
           })
           .optional(),
       }),

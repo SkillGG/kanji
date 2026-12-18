@@ -5,7 +5,7 @@ import React, {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { tagShortcuts } from "~/lib/tags";
+import { tagShortcuts, wordTagShortcuts } from "~/lib/tags";
 import { isTruthy, noop, toggleMultiple } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { SpinnerOrText } from "../spinnerOn";
@@ -20,20 +20,44 @@ type KeyboardEventInfo = {
 
 const checkSuperState = (key: boolean | undefined, state: boolean) => {
   if (typeof key === "undefined") {
-    return key && !state;
+    return !state;
   } else {
-    return key !== state;
+    return key === state;
   }
 };
+
+export function wordTagShortcutOKD(toggle: (v: string[]) => void) {
+  return ({ code, alt, shift, ctrl, caps }: KeyboardEventInfo) => {
+    let added = false;
+    for (const ts of wordTagShortcuts) {
+      if (!(
+        checkSuperState(ts.alt, alt) &&
+        checkSuperState(ts.ctrl, ctrl) &&
+        checkSuperState(ts.shift, shift) &&
+        checkSuperState(ts.caps, caps)
+      )) {
+        continue;
+      }
+      let expArr = code.match(ts.code);
+      if (!expArr) continue;
+      const val = ts.extract(expArr);
+      const toAdd = val.filter(isTruthy);
+      added = toAdd.length > 0;
+      toggle(toAdd);
+      expArr = ts.code.exec(code);
+    }
+    return added;
+  };
+}
 
 export function tagShortcutOKD(toggle: (v: string[]) => void) {
   return ({ code, alt, shift, ctrl, caps }: KeyboardEventInfo) => {
     let added = false;
     for (const ts of tagShortcuts) {
       if (
-        checkSuperState(ts.alt, alt) ||
-        checkSuperState(ts.ctrl, ctrl) ||
-        checkSuperState(ts.shift, shift) ||
+        checkSuperState(ts.alt, alt) &&
+        checkSuperState(ts.ctrl, ctrl) &&
+        checkSuperState(ts.shift, shift) &&
         checkSuperState(ts.caps, caps)
       )
         continue;
@@ -67,9 +91,10 @@ export function ArrayField<T extends string = string>({
   valInfo,
   required,
   small,
+  className,
   direction = "vertical",
 }: {
-  name: string;
+  name: ReactNode;
   value: T[];
   onAddNew(): void;
   onPaste(idx: number, val: string): boolean | void;
@@ -81,6 +106,7 @@ export function ArrayField<T extends string = string>({
   addInfo?: ReactElement;
   required?: boolean;
   small?: boolean;
+  className?: string;
   direction?: "vertical" | "horizontal";
 }) {
   const inputRef = useRef<HTMLDivElement>(null);
@@ -99,7 +125,9 @@ export function ArrayField<T extends string = string>({
 
   return (
     <>
-      <div className={cn(small && "flex w-fit flex-col justify-end")}>
+      <div
+        className={cn(small && "flex w-fit flex-col justify-end", className)}
+      >
         <label className="mb-1 block text-sm font-medium text-nowrap text-slate-300">
           {name}
         </label>
@@ -117,12 +145,7 @@ export function ArrayField<T extends string = string>({
               className={cn(`flex gap-2`, small && "justify-end")}
               data-field="arrayinput"
             >
-              <div
-                className={cn(
-                  `flex flex-1 flex-col gap-2 px-1`,
-                  small && "flex-0",
-                )}
-              >
+              <div className={cn(`flex flex-1 flex-col gap-2 px-1`)}>
                 <input
                   required={required && i === 0}
                   type="text"
@@ -179,6 +202,7 @@ export function ArrayField<T extends string = string>({
                 }}
                 className={cn(
                   "rounded-lg bg-red-900/50 px-3 py-2 text-red-400 hover:bg-red-900/70",
+                  "cursor-pointer",
                 )}
               >
                 ×

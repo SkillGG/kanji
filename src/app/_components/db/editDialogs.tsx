@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -429,7 +430,7 @@ export function MultiKanjiEditDialog({
   open: boolean;
   kanjis: Weaken<KanjiEditData, "meaning" | `kunyomi` | `onyomi`>[];
   onClose: () => void;
-  onSubmit: (data: KanjiEditData[], forced?: string[]) => void;
+  onSubmit: (data: (KanjiEditData | null)[]) => void;
 }) {
   const [data, setData] = useState<KanjiEditData[]>([]);
   const [copiedKanji, setCopiedKanji] = useState<string | null>(null);
@@ -524,6 +525,7 @@ export function MultiKanjiEditDialog({
   const handleSubmit: SubmitEventHandler = (e) => {
     e.preventDefault();
     onSubmit(data);
+    onClose();
   };
 
   const handleInvalid: ReactEventHandler<HTMLFormElement> = (e) => {
@@ -534,18 +536,15 @@ export function MultiKanjiEditDialog({
   };
 
   const handleForce = () => {
-    const ok: KanjiEditData[] = [];
-    const force: string[] = [];
-
+    const ok: (KanjiEditData | null)[] = [];
     for (const k of data) {
       if (
         (k.kunyomi.join("") + k.onyomi.join("") + k.meaning.join("")).length > 0
       )
         ok.push(k);
-      else force.push(k.kanji);
+      else ok.push(null);
     }
-
-    onSubmit(ok, force);
+    onSubmit(ok);
   };
 
   return (
@@ -832,14 +831,16 @@ export function MultiKanjiEditDialog({
 
 function InfoTagsField({
   tags,
+  label,
   onChangeTags,
 }: {
   tags: string[];
+  label?: string;
   onChangeTags: (updater: (prev: string[]) => string[]) => void;
 }) {
   return (
     <ArrayField
-      name="タグ"
+      name={label ?? "タグ"}
       small
       direction="horizontal"
       placeholder="(n1)"
@@ -875,7 +876,7 @@ export function MultiDicEntryEditDialog({
 
   const [allowForce, setAllowForce] = useState(false);
 
-  log(log.c.value("Words").size(20).yellow, words)();
+  // log(log.c.value("Words").size(20).yellow, words)();
 
   // const {mutateAsync: getWordData, isPending: gettingWordData} = api.db.getWordJishoData.useMutation();
   useEffect(() => {
@@ -975,7 +976,7 @@ export function MultiDicEntryEditDialog({
             {copiedWords === words.join(" ") ? "〇 コピー" : "コピー"}
           </button>
           <a
-            href={`https://jisho.org/search/${encodeURIComponent(words.join(" "))}`}
+            href={`https://jisho.org/search/${encodeURIComponent(words.flatMap((w) => w.representation.map((r) => r.word)).join(" "))}`}
             target="_blank"
             rel="noopener"
             aria-label={`Open all kanji in Jisho`}
@@ -1029,10 +1030,13 @@ export function MultiDicEntryEditDialog({
               return (
                 <div
                   key={`wedit_${id}`}
-                  className="flex flex-col gap-2 border-b border-slate-700 pb-4"
+                  className={cn(
+                    "grid grid-flow-row grid-cols-2 gap-2 border-b border-slate-700 pb-4",
+                  )}
                 >
                   <ArrayField
                     name="漢字"
+                    value={representation.map((q) => q.word)}
                     onAddNew={() =>
                       updateEntry(widx, "representation", (p) => [
                         ...p,
@@ -1045,8 +1049,11 @@ export function MultiDicEntryEditDialog({
                       )
                     }
                     onPaste={() => log(log.c.nyi)()}
-                    onRemove={() => log(log.c.nyi)()}
-                    value={representation.map((q) => q.word)}
+                    onRemove={(remIdx) =>
+                      updateEntry(widx, "representation", (prev) =>
+                        prev.filter((_, pi) => pi !== remIdx),
+                      )
+                    }
                     placeholder="例え"
                     required
                     valInfo={
@@ -1069,6 +1076,164 @@ export function MultiDicEntryEditDialog({
                       )
                     }
                   />
+
+                  <ArrayField
+                    name="読み"
+                    value={reading.map((r) => r.reading)}
+                    required
+                    onAddNew={() =>
+                      updateEntry(widx, "reading", (r) => [
+                        ...r,
+                        { info: [], reading: "" },
+                      ])
+                    }
+                    onChange={(i, v) =>
+                      updateEntry(widx, "reading", (r) =>
+                        mset.patch(r, i, (pr) => ({ ...pr, reading: v })),
+                      )
+                    }
+                    onPaste={() => log(log.c.nyi)()}
+                    onRemove={(remIdx) =>
+                      updateEntry(widx, "reading", (r) =>
+                        r.filter((_, idx) => remIdx !== idx),
+                      )
+                    }
+                    valInfo={
+                      new Map(
+                        reading.map((r, i) => [
+                          i,
+                          <InfoTagsField
+                            key={`wedit_rd_${id}_${r.reading}_${i}`}
+                            tags={r.info}
+                            onChangeTags={(change) => {
+                              updateEntry(widx, "reading", (prev) =>
+                                mset.patch(prev, i, (p) => ({
+                                  ...p,
+                                  info: change(p.info),
+                                })),
+                              );
+                            }}
+                          />,
+                        ]),
+                      )
+                    }
+                  />
+
+                  {sense.map((s, sidx) => (
+                    <ArrayField
+                      key={`af_sense_${s}_${sidx}`}
+                      name={
+                        <span>
+                          意味 #{sidx + 1}{" "}
+                          <button
+                            type="button"
+                            className={cn(
+                              `cursor-pointer rounded-lg bg-red-900/50 px-3 py-2 text-red-400 hover:bg-red-900/70`,
+                            )}
+                            onClick={() => {
+                              updateEntry(widx, "sense", (ps) =>
+                                ps.filter((_, si) => si !== sidx),
+                              );
+                            }}
+                          >
+                            x
+                          </button>
+                        </span>
+                      }
+                      value={s.glos}
+                      onAddNew={() =>
+                        updateEntry(widx, "sense", (ps) =>
+                          ps.map((pss, si) =>
+                            si === sidx
+                              ? { ...pss, glos: [...pss.glos, ""] }
+                              : pss,
+                          ),
+                        )
+                      }
+                      onChange={(i, v) =>
+                        updateEntry(widx, "sense", (ps) =>
+                          ps.map((pss, si) =>
+                            si === sidx
+                              ? {
+                                  ...pss,
+                                  glos: mset.patch(pss.glos, i, () => v),
+                                }
+                              : pss,
+                          ),
+                        )
+                      }
+                      onPaste={noop}
+                      onRemove={(i) =>
+                        updateEntry(widx, "sense", (ps) =>
+                          ps.map((pss, si) =>
+                            si === sidx
+                              ? {
+                                  ...pss,
+                                  glos: pss.glos.filter((_, xi) => xi !== i),
+                                }
+                              : pss,
+                          ),
+                        )
+                      }
+                      className={cn(
+                        "border border-dashed border-slate-500 px-2 py-2",
+                        sidx === sense.length - 1 &&
+                          sense.length % 2 === 1 &&
+                          "col-span-2",
+                      )}
+                      addInfo={
+                        <Fragment key={`wedit_st_${id}_${sidx}`}>
+                          <InfoTagsField
+                            tags={s.pos}
+                            label="品詞"
+                            onChangeTags={(change) =>
+                              updateEntry(widx, "sense", (ps) =>
+                                ps.map((pss, si) =>
+                                  si === sidx
+                                    ? { ...pss, pos: change(pss.pos) }
+                                    : pss,
+                                ),
+                              )
+                            }
+                          />
+                          <InfoTagsField
+                            tags={s.info}
+                            onChangeTags={(change) => {
+                              updateEntry(widx, "sense", (ps) => {
+                                return ps.map((ps, si) =>
+                                  si === sidx
+                                    ? { ...ps, info: change(ps.info) }
+                                    : ps,
+                                );
+                              });
+                            }}
+                          />
+                        </Fragment>
+                      }
+                    />
+                  ))}
+                  <div
+                    className={cn(
+                      `col-span-2`,
+                      sense.length % 2 === 1 && "col-span-2",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className={cn(
+                        `w-full border border-dashed border-slate-500 text-white`,
+                        `cursor-pointer hover:border-slate-400`,
+                      )}
+                      onClick={() =>
+                        updateEntry(widx, "sense", (ps) => [
+                          ...ps,
+                          { glos: [], info: [], pos: [] },
+                        ])
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
               );
             })}

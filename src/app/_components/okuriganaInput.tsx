@@ -1,6 +1,9 @@
 import { cn } from "cn";
 import { Fragment, useEffect, useState } from "react";
 import { autoGuessReading, containsKanji } from "~/lib/jp";
+import { log } from "~/lib/xlog";
+import type { DicEntry } from "~/server/api/routers/db";
+import type { Reading, SeedWord } from "../db/seed/seed";
 
 const redot = (arr: string[]): string[] => {
   const narr = [...arr];
@@ -27,8 +30,8 @@ export function OkuriganaInputDialog({
   canClose,
 }: {
   open: boolean;
-  words: { word: string; reading: string[]; id: string }[];
-  updateReading: (id: string, r: string[]) => void;
+  words: { word: string; reading: Reading; id: string }[];
+  updateReading: (id: string, r: Reading) => void;
   onFinish: (closedEarly?: boolean) => void;
   canClose?: boolean;
 }) {
@@ -40,8 +43,10 @@ export function OkuriganaInputDialog({
   const [curReading, setCurReading] = useState<string[]>([]);
 
   const finish = (r?: string) => {
+    if (r) log(log.c.warn.value("why did I finish?"), r)();
     setDone(true);
     onFinish(false);
+    setCurWord(0);
   };
 
   const [cursor, setCursor] = useState<{ on: [number, number]; len: number }>({
@@ -56,7 +61,11 @@ export function OkuriganaInputDialog({
       setCurWord((p) => p + 1);
       resetCursor();
     }, 0);
-    if (curWord) updateReading(curWord.id, [redot(curReading).join(".")]);
+    if (curWord)
+      updateReading(curWord.id, {
+        ...curWord.reading,
+        reading: redot(curReading).join("."),
+      });
   };
 
   const onPrevClick = () => {
@@ -65,7 +74,11 @@ export function OkuriganaInputDialog({
         setCurWord((p) => p - 1);
         resetCursor();
       }, 0);
-      if (curWord) updateReading(curWord.id, [redot(curReading).join(".")]);
+      if (curWord)
+        updateReading(curWord.id, {
+          ...curWord.reading,
+          reading: redot(curReading).join("."),
+        });
     }
   };
 
@@ -159,7 +172,7 @@ export function OkuriganaInputDialog({
 
   const reset = (noAuto?: boolean) => {
     if (curWord) {
-      const cwr = curWord.reading[0];
+      const cwr = curWord.reading.reading;
       if (cwr)
         setCurReading(
           redot(noAuto ? cwr.split(".") : autoOkurigana(curWord.word, cwr)),
@@ -223,6 +236,8 @@ export function OkuriganaInputDialog({
 
   // #region effects
   useEffect(() => {
+    if (!open) return;
+    if (!allWords.length) return;
     if (curWordIdx >= allWords.length) {
       finish("oob");
       return;
@@ -233,13 +248,13 @@ export function OkuriganaInputDialog({
       finish("n CW");
       return;
     }
-    const read = cW.reading[0];
+    const read = cW.reading.reading;
     if (!read) {
       setCurWord((p) => p + 1);
       return;
     }
     setCurReading(redot(autoOkurigana(cW.word, read)));
-  }, [curWordIdx]);
+  }, [curWordIdx, open, allWords]);
 
   useEffect(() => {
     if (open) {
@@ -249,8 +264,8 @@ export function OkuriganaInputDialog({
       resetCursor();
       if (words.length > 0) {
         const cW = words[0];
-        if (cW && cW.reading.length > 0) {
-          const cWr = cW.reading[0];
+        if (cW && cW.reading.reading) {
+          const cWr = cW.reading.reading;
           if (cWr) setCurReading(redot(autoOkurigana(cW.word, cWr)));
         }
       }
@@ -510,3 +525,27 @@ export function OkuriganaInputDialog({
     </div>
   );
 }
+
+export const mergeOkurigana = (
+  sw: SeedWord[],
+  okurigana: Map<string, string[]>,
+) => {
+  const nsw: SeedWord[] = [];
+
+  for (const w of sw) {
+    const oku = okurigana.get(w.word);
+    nsw.push(w);
+  }
+
+  return nsw;
+};
+
+export const OkuriganaResults = ({
+  words,
+  okurigana,
+}: {
+  words: DicEntry[];
+  okurigana: Map<string, Reading[]>;
+}) => {
+  return <div></div>;
+};

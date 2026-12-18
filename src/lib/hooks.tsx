@@ -1,6 +1,5 @@
 "use client";
 
-import type { SearchParams } from "next/dist/server/request/search-params";
 import { useEffect, useState } from "react";
 
 /**
@@ -33,9 +32,9 @@ export const useDebounce = <T,>(
         setHolding(false);
       };
     }
-  }, [v]);
+  }, [v, val]);
 
-  return { value: val, holding };
+  return { value: val, holding, force: () => setVal(v) };
 };
 
 /**
@@ -72,7 +71,13 @@ export const useDebounceT = <T, Q>(
         setHolding(false);
       };
     }
-  }, [v]);
+  }, [v, val]);
 
-  return { value: options.transform(val), holding };
+  return {
+    value: options.transform(val),
+    holding,
+    force: () => {
+      setVal(v);
+    },
+  };
 };

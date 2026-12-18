@@ -5,6 +5,7 @@ import { extractTags, getFullTagName, WARN_TAGS } from "~/lib/tags";
 import { dedupe, toggle } from "~/lib/utils";
 import { log } from "~/lib/xlog";
 import type { DicEntry } from "~/server/api/routers/db";
+import { JapaneseRuby } from "../../ruby";
 import { RepTabs } from "./repTabs";
 
 export type RepState = "group" | "single" | "off";
@@ -68,7 +69,7 @@ export function GroupWordSelector({
   updateOverride,
   simple,
 }: {
-  inDB: { word: string; reading: string[]; meaning: string[] }[];
+  inDB: { word: string; reading: string[]; meaning: string[]; tag: string[] }[];
   group: DicEntry;
   override?: Record<string, Partial<DicEntry>>;
   selected: GroupSelection[];
@@ -141,6 +142,10 @@ export function GroupWordSelector({
     }
   };
 
+  const dR = inDB
+    .find((db) => db.word === curRepData.word)
+    ?.reading.find((r) => r.includes("."));
+
   return (
     <div
       key={word.id}
@@ -160,9 +165,16 @@ export function GroupWordSelector({
       <RepTabs
         curIdx={repIdx}
         gid={group.id}
+        labelTab={
+          word.representation.length > 0
+            ? repsInDB.length - word.representation.length === 0
+              ? ""
+              : `${repsInDB.length} / ${word.representation.length}`
+            : ""
+        }
         reps={word.representation.map((r, i) => ({
           label:
-            r.word + (repsInDB.some((db) => db.word === r.word) ? " ✓" : ""),
+            (repsInDB.some((db) => db.word === r.word) ? "✓" : "") + r.word,
           state: repSelections[i]?.state ?? "group",
         }))}
         setIdx={(idx) => setRepIdx(idx)}
@@ -228,7 +240,11 @@ export function GroupWordSelector({
 
               <div className="flex w-full gap-5 text-xl font-extrabold tracking-tight text-nowrap text-slate-50">
                 <span>
-                  <WordText text={curRepData.word} />
+                  {dR ? (
+                    <JapaneseRuby reading={dR} text={curRepData.word} />
+                  ) : (
+                    <WordText text={curRepData.word} />
+                  )}
                 </span>
                 <div className={cn(`flex h-min flex-wrap`)}>
                   {curRepData.info.flatMap(extractTags).map((tag) => {
@@ -265,7 +281,7 @@ export function GroupWordSelector({
                 {word.reading.map((reading, idx) => {
                   const readingText = reading.reading.trim();
                   const isSelected = curRepSelections.reading.includes(idx);
-                  const isInDB = !!inDB?.find(
+                  const isInDB = inDB?.find(
                     (db) =>
                       db.reading.includes(reading.reading) &&
                       db.word === curRepData.word,
@@ -285,7 +301,7 @@ export function GroupWordSelector({
                         simple &&
                           "cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400 opacity-70",
                       )}
-                      disabled={simple}
+                      disabled={simple || !!isInDB}
                       onClick={() => {
                         update((rs) => ({
                           ...rs,
@@ -296,8 +312,14 @@ export function GroupWordSelector({
                               : rs.meaning,
                         }));
                       }}
+                      title={isInDB?.reading?.join("\n")}
                     >
                       {readingText}
+                      {reading.info.length > 0 && (
+                        <span className={cn(`text-[10px]`)}>
+                          [{reading.info.flatMap(extractTags).join(",")}]
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -338,18 +360,31 @@ export function GroupWordSelector({
                 )}
               </div>
               <div className={cn(`flex w-full flex-col items-start gap-2`)}>
-                {group.sense.map((sense, idx) => {
+                {word.sense.map((sense, idx) => {
                   const isSelected = curRepSelections.meaning.includes(idx);
-                  const inDatabase = inDB.some(
+                  const inDatabase = inDB.filter(
                     (db) =>
                       db.word === curRepData.word &&
                       new Set([...db.meaning, ...sense.glos]).size ===
                         db.meaning.length &&
                       db.meaning.length === sense.glos.length,
                   );
+                  const isInDB = inDatabase.length > 0;
+
+                  const rInDB = word.reading.filter((reading) =>
+                    inDB?.find(
+                      (db) =>
+                        db.reading.includes(reading.reading) &&
+                        db.word === curRepData.word,
+                    ),
+                  );
+
+                  const senseTags = (
+                    inDatabase[0]?.tag ?? [...sense.pos, ...sense.info]
+                  ).filter((t) => !rInDB.some((rr) => rr.info.includes(t)));
 
                   return (
-                    <div
+                    <button
                       key={`wordsense_${repKey}_${idx}_${sense.glos.join(",")}`}
                       onClick={() => {
                         update((rs) => ({
@@ -358,21 +393,22 @@ export function GroupWordSelector({
                         }));
                       }}
                       className={cn(
-                        "group flex w-full items-stretch justify-between gap-3 rounded-lg",
+                        "group flex w-full items-stretch justify-between gap-3 rounded-lg text-start",
                         "border px-3 py-2 text-sm transition-all select-none",
                         "border-dashed border-slate-700/80 bg-slate-900/40 text-slate-300",
-                        !inDatabase &&
+                        !isInDB &&
                           "cursor-pointer hover:border-slate-500 hover:bg-slate-800/60",
                         isSelected &&
                           cn(
                             "border-solid border-amber-400 bg-amber-500/15 text-amber-50",
                             "hover:border-amber-100 hover:bg-amber-500/5",
                           ),
-                        inDatabase &&
+                        isInDB &&
                           "border-solid border-emerald-500/60 bg-emerald-950/60 text-emerald-200",
                       )}
                     >
                       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+                        {isSelected && isInDB && "*"}
                         {sense.glos.map((glos, gIdx) => (
                           <span
                             key={`wordglos_${repKey}_${idx}_${gIdx}_${glos}`}
@@ -386,39 +422,40 @@ export function GroupWordSelector({
                           </span>
                         ))}
                       </div>
-                      {inDatabase && (
+                      {isInDB && (
                         <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs">
                           <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-semibold text-emerald-300">
                             ✓ DB
                           </span>
                         </div>
                       )}
-                      {sense.pos.length + sense.info.length > 0 && (
+                      {senseTags.length > 0 && (
                         <div
                           className={cn(
                             `flex w-fit flex-wrap items-center justify-end gap-x-2 border-l border-l-white pl-2`,
                             "min-h-full",
                           )}
                         >
-                          {[...sense.pos, ...sense.info]
-                            .flatMap(extractTags)
-                            .map((q) => {
-                              const cut = q.length > 6;
-                              const tt = q.substring(0, cut ? 3 : 6);
-                              return (
-                                <span
-                                  key={`sensetag_${repKey}_${idx}_${q}`}
-                                  title={getFullTagName(q)}
-                                  className={cn(`text-nowrap`)}
-                                >
-                                  {tt}
-                                  {cut ? "…" : ""}
-                                </span>
-                              );
-                            })}
+                          {senseTags.flatMap(extractTags).map((q) => {
+                            const cut = q.length > 6;
+                            const tt = q.substring(0, cut ? 3 : 6);
+                            return (
+                              <span
+                                key={`sensetag_${repKey}_${idx}_${q}`}
+                                title={getFullTagName(q)}
+                                className={cn(
+                                  `text-nowrap`,
+                                  WARN_TAGS.includes(q) && "text-orange-500",
+                                )}
+                              >
+                                {tt}
+                                {cut ? "…" : ""}
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
-                    </div>
+                    </button>
                   );
                 })}
               </div>

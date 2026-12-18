@@ -6,6 +6,15 @@ export function extractTags(str: string): string[] {
   return [str];
 }
 
+export const normalizeTag = (t: string) => {
+  return extractTags(t)
+    .map(
+      (tg) =>
+        `${tg.startsWith("(") ? "" : "("}${tg.trim()}${tg.startsWith(")") ? "" : ")"}`,
+    )
+    .join("");
+};
+
 export const WARN_TAGS = [
   "sK",
   "iK",
@@ -54,7 +63,7 @@ export const SPECIAL_TAGS: {
     groupName: () => "v5",
     name: () => "v5",
     type: ["word"],
-  },
+  }, // {}
   {
     groupTag: `(jlpt)`,
     check: (tag) => extractTags(tag).some((q) => !!/n[0-5]/gi.exec(q)),
@@ -182,6 +191,16 @@ export const TAG_FULLNAME_MAP: Record<string, string> = {
   toyo: "当用漢字",
   jinmeiyo: "人名用漢字",
   hyougai: "表外漢字",
+
+  // アクセント
+  ao: "尾高",
+  a0: "平板",
+  a1: "頭高",
+  a2: "中高[2]",
+  a3: "中高[3]",
+  a4: "中高[4]",
+  a5: "中高[5]",
+  a6: "中高[6]",
 
   // --- 地域/方言 ---
   bra: "ブラジル方言",
@@ -463,6 +482,16 @@ export const TAG_FULLNAME_MAP_ENG: Record<string, string> = {
   jis: `JIS Standard`,
   kk: "Kanken Level",
 
+  // Accent
+  ao: "[odaka]",
+  a0: "[flat]",
+  a1: "[1]",
+  a2: "[2]",
+  a3: "[3]",
+  a4: "[4]",
+  a5: "[5]",
+  a6: "[6]",
+
   news: "Top in news",
   news1: "News top 12,000 words",
   news2: "News rank 12,001–24,000",
@@ -478,6 +507,9 @@ export const TAG_FULLNAME_MAP_ENG: Record<string, string> = {
   toyo: "Toyo",
   jinmeiyou: "Jinmeiyo (kanji not in joyo, but used in names)",
   hyougai: "Hyogai (kanji not in joyo kanji list)",
+
+  interrog: "used in interrogative and hypothetical sentences",
+  wneg: "used with negative verb/sentence",
 
   // --- Regions/Dialects ---
   bra: "Brazilian dialect",
@@ -784,7 +816,7 @@ export type TagShortcut = {
   ctrl?: boolean;
   shift?: boolean;
   caps?: boolean;
-  extract: (r: RegExpExecArray) => (string | undefined)[];
+  extract: (r: RegExpMatchArray) => (string | undefined)[];
 };
 
 /**
@@ -829,42 +861,42 @@ export const tagShortcuts: TagShortcut[] = [
   {
     code: /^KeyA$/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(n1)"];
     },
   },
   {
     code: /^KeyS$/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(n2)"];
     },
   },
   {
     code: /^KeyD$/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(n3)"];
     },
   },
   {
     code: /^KeyF$/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(n4)"];
     },
   },
   {
     code: /^KeyG$/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(n5)"];
     },
   },
   {
     code: /^Digit(?<grade>[1-6])$/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       const grade = r?.groups?.grade;
       return grade ? [`(g${grade})`] : [];
     },
@@ -872,7 +904,7 @@ export const tagShortcuts: TagShortcut[] = [
   {
     code: /^Digit(?<jlpt>[0])$/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       const jlpt = r?.groups?.jlpt;
       return jlpt ? [`(n${jlpt})`] : [];
     },
@@ -881,7 +913,7 @@ export const tagShortcuts: TagShortcut[] = [
     code: /^KeyJ$/gi,
     caps: true,
     shift: false,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(joyo)"];
     },
   },
@@ -889,28 +921,37 @@ export const tagShortcuts: TagShortcut[] = [
     code: /^KeyJ$/gi,
     caps: true,
     shift: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(hyougai)"];
     },
   },
   {
     code: /^KeyK$/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(hs)"];
     },
   },
   {
     code: /^KeyH/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(jh)"];
     },
   },
   {
     code: /^KeyQ/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    shift: true,
+    extract: (r) => {
+      return ["(kk1+)"];
+    },
+  },
+  {
+    code: /^KeyQ/gi,
+    caps: true,
+    shift: false,
+    extract: (r) => {
       return ["(kk1)"];
     },
   },
@@ -918,15 +959,24 @@ export const tagShortcuts: TagShortcut[] = [
   {
     code: /^KeyW/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    shift: false,
+    extract: (r) => {
       return ["(kk2)"];
+    },
+  },
+  {
+    code: /^KeyW/gi,
+    caps: true,
+    shift: true,
+    extract: (r) => {
+      return ["(kk2+)"];
     },
   },
 
   {
     code: /^KeyE/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(kk3)"];
     },
   },
@@ -934,64 +984,253 @@ export const tagShortcuts: TagShortcut[] = [
   {
     code: /^KeyR/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(kk4)"];
     },
   },
   {
     code: /^KeyT/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(kk5)"];
     },
   },
   {
     code: /^KeyY/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(kk6)"];
     },
   },
   {
     code: /^KeyU/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(kk7)"];
     },
   },
   {
     code: /^KeyI/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(kk8)"];
     },
   },
   {
     code: /^KeyO/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(kk9)"];
     },
   },
   {
     code: /^KeyP/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(kk10)"];
     },
   },
   {
     code: /^KeyZ/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(jis1)"];
     },
   },
   {
     code: /^KeyX/gi,
     caps: true,
-    extract: (r: RegExpExecArray) => {
+    extract: (r) => {
       return ["(jis2)"];
+    },
+  },
+];
+
+export const wordTagShortcuts: TagShortcut[] = [
+  {
+    code: /^KeyZ$/i,
+    caps: true,
+    shift: true,
+    extract: (r) => ["ao"],
+  },
+  {
+    code: /^KeyZ$/i,
+    caps: true,
+    extract: (r) => ["a0"],
+  },
+  {
+    code: /^KeyX$/i,
+    caps: true,
+    extract: (r) => ["a1"],
+  },
+  {
+    code: /^KeyC$/i,
+    caps: true,
+    extract: (r) => ["a2"],
+  },
+  {
+    code: /^KeyV$/i,
+    caps: true,
+    extract: (r) => ["a3"],
+  },
+  {
+    code: /^KeyB$/i,
+    caps: true,
+    extract: (r) => ["a4"],
+  },
+
+  {
+    code: /^Digit([1-6])$/i,
+    caps: true,
+    extract: (r) => {
+      const grade = r[1];
+      return grade ? [`(g${grade})`] : [];
+    },
+  },
+  {
+    code: /^KeyJ$/i,
+    caps: true,
+    extract: (r) => {
+      return ["(hs)"];
+    },
+  },
+  {
+    code: /^KeyH/i,
+    caps: true,
+    extract: (r) => {
+      return ["(jh)"];
+    },
+  },
+  {
+    code: /^KeyA$/i,
+    caps: true,
+    extract: (r) => {
+      return ["(n1)"];
+    },
+  },
+  {
+    code: /^KeyA$/i,
+    caps: true,
+    shift: true,
+    extract: (r) => {
+      return ["(n0)"];
+    },
+  },
+  {
+    code: /^KeyS$/i,
+    caps: true,
+    extract: (r) => {
+      return ["(n2)"];
+    },
+  },
+  {
+    code: /^KeyD$/i,
+    caps: true,
+    extract: (r) => {
+      return ["(n3)"];
+    },
+  },
+  {
+    code: /^KeyF$/i,
+    caps: true,
+    extract: (r) => {
+      return ["(n4)"];
+    },
+  },
+  {
+    code: /^KeyG$/i,
+    caps: true,
+    extract: (r) => {
+      return ["(n5)"];
+    },
+  },
+  {
+    code: /^KeyQ/i,
+    caps: true,
+    shift: true,
+    extract: (r) => {
+      return ["(kk1+)"];
+    },
+  },
+  {
+    code: /^KeyQ/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk1)"];
+    },
+  },
+
+  {
+    code: /^KeyW/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk2)"];
+    },
+  },
+  {
+    code: /^KeyW/i,
+    caps: true,
+    shift: true,
+    extract: (r) => {
+      return ["(kk2+)"];
+    },
+  },
+
+  {
+    code: /^KeyE/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk3)"];
+    },
+  },
+
+  {
+    code: /^KeyR/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk4)"];
+    },
+  },
+  {
+    code: /^KeyT/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk5)"];
+    },
+  },
+  {
+    code: /^KeyY/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk6)"];
+    },
+  },
+  {
+    code: /^KeyU/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk7)"];
+    },
+  },
+  {
+    code: /^KeyI/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk8)"];
+    },
+  },
+  {
+    code: /^KeyO/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk9)"];
+    },
+  },
+  {
+    code: /^KeyP/i,
+    caps: true,
+    extract: (r) => {
+      return ["(kk10)"];
     },
   },
 ];

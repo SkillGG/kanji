@@ -87,7 +87,7 @@ export const toggleMultiple = <T>(
     predicate ? r.find((i) => predicate(i, o)) : r.includes(o);
   for (const o of b) {
     if (!pred(ret, o)) {
-      ret = [...ret, o];
+      ret.push(o);
     } else {
       ret = ret.filter((z) => z !== o);
     }

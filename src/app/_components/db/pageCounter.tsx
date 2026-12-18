@@ -42,8 +42,8 @@ export const PageCounter = ({
         onClick={prevPage}
         disabled={!prevPage || page <= 0}
         className={cn(
-          "mx-1 rounded-full border border-slate-600 bg-blue-950 px-4 py-2 text-xl font-bold text-white",
-          "shadow-sm transition hover:bg-blue-900 hover:shadow-md active:scale-95 disabled:cursor-not-allowed",
+          "rounded-full border border-slate-600 bg-blue-950 px-3 py-1 text-xl font-bold text-white",
+          "transition hover:bg-blue-900 hover:shadow-md active:scale-95 disabled:cursor-not-allowed",
           "disabled:bg-slate-700 disabled:text-slate-400",
           "cursor-pointer",
         )}
@@ -64,7 +64,7 @@ export const PageCounter = ({
                 )`.replace(/[\s\n]/g, "")
             : ""
         }
-        className="flex min-w-6 items-center px-2 text-center text-lg font-bold text-blue-200 drop-shadow-sm"
+        className="flex min-w-6 items-center pr-2 text-center text-lg font-bold text-blue-200 drop-shadow-sm"
       >
         <input
           disabled={!edit}
@@ -74,8 +74,8 @@ export const PageCounter = ({
             `focus:outline-0 active:outline-none`,
             `border-b-yellow-500 focus:border-b`,
             `disabled:select-none`,
+            "field-sizing-content px-2",
           )}
-          size={iPage.length > 1 ? iPage.length - 1 : 1}
           onKeyDown={(e) => {
             if (e.code === "Enter") {
               handlePageChange();
@@ -103,11 +103,11 @@ export const PageCounter = ({
       <button
         onClick={nextPage}
         disabled={
-          !nextPage || (maxPages === undefined ? true : page > maxPages)
+          !nextPage || (maxPages === undefined ? true : page >= maxPages)
         }
         className={cn(
-          "mx-1 rounded-full border border-slate-600 bg-blue-950 px-4 py-2 text-xl font-bold text-white",
-          "shadow-sm transition hover:bg-blue-900 hover:shadow-md active:scale-95 disabled:cursor-not-allowed",
+          "rounded-full border border-slate-600 bg-blue-950 px-3 py-1 text-xl font-bold text-white",
+          "transition hover:bg-blue-900 hover:shadow-md active:scale-95 disabled:cursor-not-allowed",
           "disabled:bg-slate-700 disabled:text-slate-400",
           "cursor-pointer",
         )}

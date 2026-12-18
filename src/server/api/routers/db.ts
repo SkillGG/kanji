@@ -19,6 +19,7 @@ import {
   word,
   wordToKanji,
 } from "@/drizzle/schema";
+import console from "console";
 import {
   and,
   EmptyFilter,
@@ -33,6 +34,7 @@ import {
 import type { KanjiRecordData } from "~/app/_components/db/records";
 import { KANJIPERPAGE, qb, WORDSPERPAGE } from "~/lib/db";
 import { containsKanji } from "~/lib/jp";
+import { extractTags } from "~/lib/tags";
 import {
   dedupe,
   escapeRegexPattern,
@@ -50,34 +52,29 @@ const WordSearch = (str: string | undefined, word: typeof wT = wT) => {
   if (!str) return undefined;
   const pattern = `%${str.trim().replace(/([%_])/g, "\\$1")}%`;
   if (pattern === "%%") return undefined;
+  console.log(pattern);
   return or(
     exists(
       qb
         .select()
         .from(wordToKanji)
         .where(
-          and(
-            eq(wordToKanji.word, word.word),
-            ilike(wordToKanji.kanji, pattern),
-          ),
+          and(eq(wordToKanji.word, word.id), ilike(wordToKanji.kanji, pattern)),
         ),
     ), // { kanji: { some: { kanji: { contains: str } } } },
     ilike(word.word, pattern), // { word: { contains: str } },
     sql`exists( select 1 from unnest(${word.meaning}) as m where m ilike ${pattern})`, // { meaning: { hasSome: [str] } },
-
     exists(
       qb
         .select()
         .from(tagToWord)
-        .where(
-          and(eq(word.word, tagToWord.word), ilike(tagToWord.tag, pattern)),
-        ),
+        .where(and(eq(word.id, tagToWord.word), ilike(tagToWord.tag, pattern))),
     ), // { tags: { some: { name: { contains: str } } } }
     exists(
       qb
         .select()
         .from(reading)
-        .where(and(eq(reading.word, word.word), ilike(reading.raw, pattern))), // { reading: { hasSome: [str] } },
+        .where(and(eq(reading.wordId, word.id), ilike(reading.raw, pattern))), // { reading: { hasSome: [str] } },
     ),
   );
 };
@@ -90,13 +87,13 @@ const KanjiSearch = (str: string | undefined, kanji: typeof kT = kT) => {
   return or(
     eq(kanji.kanji, safeStr),
     exists(
-      sql` select 1 from unnest(${kanji.kunyomi}) as k where k ilike ${pattern}`,
+      sql`(select 1 from unnest(${kanji.kunyomi}) as k where k ilike ${pattern})`,
     ),
     exists(
-      sql` select 1 from unnest(${kanji.onyomi}) as o where o ilike ${pattern}`,
+      sql`(select 1 from unnest(${kanji.onyomi}) as o where o ilike ${pattern})`,
     ),
     exists(
-      sql` select 1 from unnest(${kanji.meaning}) as m where m ilike ${pattern}`,
+      sql`(select 1 from unnest(${kanji.meaning}) as m where m ilike ${pattern})`,
     ),
     exists(
       qb
@@ -104,7 +101,7 @@ const KanjiSearch = (str: string | undefined, kanji: typeof kT = kT) => {
         .from(tagToKanji)
         .where(
           and(
-            eq(tagToKanji.kanji, kanji.kanji), // as though join on tTK.kanji = kanji.kanji
+            eq(tagToKanji.kanji, kanji.kanji),
             ilike(tagToKanji.tag, pattern),
           ),
         ),
@@ -132,7 +129,7 @@ export const dbRouter = createTRPCRouter({
     .input(z.object({ search: z.string().optional() }).optional())
     .query(
       async ({ ctx, input }) =>
-        await ctx.db.$count(word, WordSearch(input?.search)),
+        await ctx.db.$count(word, WordSearch(input?.search, word)),
     ),
   countKanji: publicProcedure
     .input(z.object({ search: z.string().optional() }).optional())
@@ -295,6 +292,42 @@ export const dbRouter = createTRPCRouter({
         if (wordLinks.length > 0) {
           await tx.insert(wordToKanji).values(wordLinks).onConflictDoNothing();
         }
+      });
+    }),
+  updateWordTagsMultiple: publicProcedure
+    .input(
+      z
+        .object({
+          id: z.number(),
+          tag: z.string().array(),
+        })
+        .array(),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (!input.length) return;
+
+      return await ctx.db.transaction(async (tx) => {
+        // remove tags
+        await tx.delete(tagToWord).where(
+          inArray(
+            tagToWord.word,
+            input.map((q) => q.id),
+          ),
+        );
+
+        // insert tags
+        const newTags = dedupe(input.flatMap((q) => q.tag));
+        if (newTags.length > 0)
+          await tx
+            .insert(tag)
+            .values(dedupe(newTags.map((q) => ({ name: q }))))
+            .onConflictDoNothing();
+
+        // connect tags to words
+        const wtConn = input.flatMap((q) =>
+          q.tag.map((t) => ({ word: q.id, tag: t })),
+        );
+        if (wtConn.length > 0) await tx.insert(tagToWord).values(wtConn);
       });
     }),
   updateWordReadingMultiple: publicProcedure
@@ -583,25 +616,47 @@ export const dbRouter = createTRPCRouter({
         pattern?.groups?.pattern ?? escapedFind,
         pattern?.groups?.flags ?? "",
       );
-      console.log(
-        "[rx]",
-        rx,
-        data[0]?.sense[0]?.glos,
-        data[0]?.sense[0]?.glos?.[0]?.match(rx),
-      );
+
       const search = data.filter((q) => {
         return (
           q.sense.some(
             (s) =>
-              s.glos.some((x) => !!x.match(rx)) ||
-              s.pos.some((x) => !!x.match(rx)) ||
-              s.info.some((x) => !!x.match(rx)),
+              s.glos.some((x) => !!x.match(rx) || !!`m:${x}`.match(rx)) ||
+              s.pos
+                .flatMap((x) => extractTags(x))
+                .some((x) => !!x.match(rx) || !!`pos:${x}`.match(rx)) ||
+              s.info
+                .flatMap((x) => extractTags(x))
+                .some(
+                  (x) =>
+                    !!x.match(rx) ||
+                    !!`t:${x}`.match(rx) ||
+                    `mt:${x}`.match(rx),
+                ),
           ) ||
           q.representation.some(
-            (s) => s.info.some((x) => !!x.match(rx)) || s.word.match(rx),
+            (s) =>
+              s.info
+                .flatMap((x) => extractTags(x))
+                .some(
+                  (x) =>
+                    !!x.match(rx) ||
+                    !!`t:${x}`.match(rx) ||
+                    !!`wt:${x}`.match(rx),
+                ) ||
+              s.word.match(rx) ||
+              `w:${s.word}`.match(rx),
           ) ||
           q.reading.some(
-            (s) => s.info.some((x) => !!x.match(rx)) || s.reading.match(rx),
+            (s) =>
+              s.info.some(
+                (x) =>
+                  !!x.match(rx) ||
+                  !!`t:${x}`.match(rx) ||
+                  !!`rt:${x}`.match(rx),
+              ) ||
+              s.reading.match(rx) ||
+              `r:${s.reading}`.match(rx),
           )
         );
       });

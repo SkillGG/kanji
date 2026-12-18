@@ -87,10 +87,12 @@ export const RepTabs = ({
   setIdx,
   onTabContextMenu,
   onTabDoubleClick,
+  labelTab,
 }: {
   reps: { label: string; state: RepState }[];
   gid: string;
   curIdx: number;
+  labelTab?: string;
   setIdx: (idx: number) => void;
   onTabContextMenu: (
     tabIdx: number,
@@ -133,6 +135,19 @@ export const RepTabs = ({
             "no-scrollbar h-full w-14 items-end gap-1 overflow-x-hidden overflow-y-auto",
           )}
         >
+          {labelTab && (
+            <div
+              className={cn(
+                `rounded-l-xl border border-gray-500/50 pl-1 text-sm wrap-anywhere transition-all`,
+                `bg-slate-900/70 text-[11px] opacity-65`,
+                "w-8 cursor-pointer border-r-0 text-nowrap",
+                _styles[GWS_COLORS[4] ?? "red"]?.pill,
+                "text-white",
+              )}
+            >
+              {labelTab}
+            </div>
+          )}
           {reps.map((rep, idx) => {
             return (
               <button

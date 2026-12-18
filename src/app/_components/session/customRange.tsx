@@ -7,6 +7,7 @@ import { isValidRangeId } from "~/lib/sessionScope";
 import { getFullTagName } from "~/lib/tags";
 import { RANDOM_NUMS, randomBase64, toggleMultiple } from "~/lib/utils";
 import { api } from "~/trpc/react";
+import { JapaneseRuby } from "../ruby";
 
 const WORDSPERPAGE = 150;
 const KANJIPERPAGE = 150;
@@ -228,7 +229,7 @@ export function CustomRange({
                   className={cn(
                     "ml-4 rounded border border-slate-600 bg-slate-900 px-2 py-1 text-white",
                     "placeholder-slate-400 focus:border-blue-400 focus:outline-none",
-                    "min-w-16",
+                    "field-sizing-content min-h-10 min-w-16",
                   )}
                   placeholder="検索"
                   value={_kanjiSearch ?? ""}
@@ -237,7 +238,25 @@ export function CustomRange({
                     setKanjiPage(0);
                   }}
                 />
-                <div className="flex max-h-56 w-full max-w-[50%] flex-wrap justify-between gap-1 overflow-y-scroll text-sm">
+                <div className="flex max-h-24 w-full flex-wrap justify-between gap-1 overflow-y-scroll text-sm">
+                  {expandTags.kanji && (
+                    <button
+                      type="button"
+                      key={"expandbtn"}
+                      className={cn(
+                        "rounded-xl border border-gray-400 bg-gray-900 px-2 text-white",
+                        "cursor-pointer hover:bg-gray-700",
+                      )}
+                      onClick={() =>
+                        setExpandTags((prev) => ({
+                          ...prev,
+                          kanji: !prev.kanji,
+                        }))
+                      }
+                    >
+                      {"<"}
+                    </button>
+                  )}
                   {kanjiTags
                     ?.filter((_, i) => (expandTags.kanji ? true : i < 5))
                     .map((kt) => (
@@ -265,18 +284,24 @@ export function CustomRange({
                         {getFullTagName(kt.name, true)}
                       </button>
                     ))}
-                  <button
-                    type="button"
-                    className={cn(
-                      "rounded-xl border border-gray-400 bg-gray-900 px-2 text-white",
-                      "cursor-pointer hover:bg-gray-700",
-                    )}
-                    onClick={() =>
-                      setExpandTags((prev) => ({ ...prev, kanji: !prev.kanji }))
-                    }
-                  >
-                    {expandTags.kanji ? "<" : ">"}
-                  </button>
+                  {!expandTags.kanji && (
+                    <button
+                      type="button"
+                      key={"expandbtn"}
+                      className={cn(
+                        "rounded-xl border border-gray-400 bg-gray-900 px-2 text-white",
+                        "cursor-pointer hover:bg-gray-700",
+                      )}
+                      onClick={() =>
+                        setExpandTags((prev) => ({
+                          ...prev,
+                          kanji: !prev.kanji,
+                        }))
+                      }
+                    >
+                      {">"}
+                    </button>
+                  )}
                 </div>
               </nav>
             </div>
@@ -361,7 +386,7 @@ export function CustomRange({
                   className={cn(
                     "ml-4 rounded border border-slate-600 bg-slate-900 px-2 py-1 text-white",
                     "placeholder-slate-400 focus:border-blue-400 focus:outline-none",
-                    "min-w-16",
+                    "field-sizing-content min-h-10 min-w-16",
                   )}
                   placeholder="検索"
                   value={_wordSearch ?? ""}
@@ -370,7 +395,22 @@ export function CustomRange({
                     setWordPage(0);
                   }}
                 />
-                <div className="flex max-h-56 w-full max-w-[50%] flex-wrap justify-between gap-1 overflow-y-scroll text-sm">
+                <div className="flex max-h-24 w-full flex-wrap justify-between gap-1 overflow-y-scroll text-sm">
+                  {expandTags.word && (
+                    <button
+                      key="etw"
+                      type="button"
+                      className={cn(
+                        "rounded-xl border border-gray-400 bg-gray-900 px-2 text-white",
+                        "cursor-pointer hover:bg-gray-700",
+                      )}
+                      onClick={() =>
+                        setExpandTags((prev) => ({ ...prev, word: !prev.word }))
+                      }
+                    >
+                      {"<"}
+                    </button>
+                  )}
                   {wordTags
                     ?.filter((_, i) => (expandTags.word ? true : i < 5))
                     .map((wt) => (
@@ -381,7 +421,7 @@ export function CustomRange({
                           "cursor-pointer hover:bg-gray-700",
                         )}
                         onClick={async () => {
-                          const words = wt.word.map((q) => q.word);
+                          const words = wt.word.map((q) => q.id);
                           if (words.length) {
                             setChosen((prev) => {
                               return {
@@ -397,18 +437,21 @@ export function CustomRange({
                         {getFullTagName(wt.name, true)}
                       </button>
                     ))}
-                  <button
-                    type="button"
-                    className={cn(
-                      "rounded-xl border border-gray-400 bg-gray-900 px-2 text-white",
-                      "cursor-pointer hover:bg-gray-700",
-                    )}
-                    onClick={() =>
-                      setExpandTags((prev) => ({ ...prev, word: !prev.word }))
-                    }
-                  >
-                    {expandTags.word ? "<" : ">"}
-                  </button>
+                  {!expandTags.word && (
+                    <button
+                      key="etw"
+                      type="button"
+                      className={cn(
+                        "rounded-xl border border-gray-400 bg-gray-900 px-2 text-white",
+                        "cursor-pointer hover:bg-gray-700",
+                      )}
+                      onClick={() =>
+                        setExpandTags((prev) => ({ ...prev, word: !prev.word }))
+                      }
+                    >
+                      {">"}
+                    </button>
+                  )}
                 </div>
               </nav>
             </div>
@@ -418,12 +461,12 @@ export function CustomRange({
                   return (
                     <button
                       type="button"
-                      key={`wtoggle_${q.word}`}
+                      key={`wtoggle_${q.id}`}
                       onClick={() => {
                         setChosen((prev) => {
                           return {
                             ...prev,
-                            word: toggleMultiple(prev.word, [q.word]),
+                            word: toggleMultiple(prev.word, [q.id]),
                           };
                         });
                         setCanConfirm(false);
@@ -433,18 +476,38 @@ export function CustomRange({
                           e.preventDefault();
                           setChosen((prev) => ({
                             ...prev,
-                            word: toggleMultiple(prev.word, [q.word]),
+                            word: toggleMultiple(prev.word, [q.id]),
                           }));
                           setCanConfirm(false);
                         }
                       }}
                       className={cn(
                         "mx-1 cursor-pointer rounded-xl border border-slate-700 px-2 text-nowrap text-white hover:bg-slate-700",
-                        chosen.word.includes(q.word) &&
+                        chosen.word.includes(q.id) &&
                           "border-green-500 bg-green-800",
                       )}
                     >
-                      {q.word}
+                      <div
+                        className={cn(`py-2 text-[8px]`)}
+                        title={`${q.word}\n${q.meaning.join("\n")}`}
+                      >
+                        {q.meaning.map((m) => {
+                          const str = m.substring(0, 8);
+                          return (
+                            <div key={q.word + m}>
+                              {str}
+                              {str.length !== m.length && "..."}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <JapaneseRuby
+                        reading={q.reading[0] ?? ""}
+                        text={q.word}
+                        styleGenerator={() => ({
+                          top: { className: "text-[8px]" },
+                        })}
+                      />
                     </button>
                   );
                 })}
@@ -472,6 +535,7 @@ export function CustomRange({
               className={cn(
                 "w-[50%] border-b border-white",
                 "text-white placeholder:text-gray-500 placeholder:opacity-40",
+                "field-sizing-content min-w-10",
               )}
               value={_id}
               onChange={(e) => {
